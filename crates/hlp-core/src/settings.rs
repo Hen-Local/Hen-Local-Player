@@ -40,12 +40,7 @@ impl Default for Settings {
         Self {
             ui_language: "system".into(),
             auto_download_updates: false,
-            accent_theme: if cfg!(target_os = "macos") {
-                "system"
-            } else {
-                "neon-green"
-            }
-            .into(),
+            accent_theme: "neon-green".into(),
             target_language: target.into(),
             source_language: source.into(),
             subtitle_mode: "translation".into(),
@@ -79,9 +74,6 @@ mod tests {
     #[test]
     fn partial_preferences_get_defaults() {
         let s: Settings = serde_json::from_str(r#"{"subtitleScale":1.6}"#).unwrap();
-        #[cfg(target_os = "macos")]
-        assert_eq!(s.accent_theme, "system");
-        #[cfg(not(target_os = "macos"))]
         assert_eq!(s.accent_theme, "neon-green");
         assert_eq!(s.subtitle_scale, 1.6);
         assert_eq!(s.subtitle_bottom_offset, 0.05);
@@ -89,8 +81,8 @@ mod tests {
         assert_eq!(s.lookahead_seconds, 180);
         let defaults = Settings::default();
         assert_eq!(s.target_language, defaults.target_language);
-        assert_eq!(s.source_language, defaults.source_language);
-        assert_ne!(s.source_language, s.target_language);
+        assert_eq!(defaults.source_language, "auto");
+        assert_eq!(s.source_language, "auto");
         assert_eq!(s.subtitle_mode, "translation");
         assert!(!s.auto_download_updates);
         assert_eq!(
@@ -102,9 +94,9 @@ mod tests {
     #[test]
     fn saved_subtitle_preferences_survive_new_defaults() {
         let settings: Settings = serde_json::from_str(
-            r#"{"sourceLanguage":"auto","targetLanguage":"ja","subtitleMode":"both","bilingualOrder":"original-first"}"#,
+            r#"{"sourceLanguage":"en","targetLanguage":"ja","subtitleMode":"both","bilingualOrder":"original-first"}"#,
         ).unwrap();
-        assert_eq!(settings.source_language, "auto");
+        assert_eq!(settings.source_language, "en");
         assert_eq!(settings.target_language, "ja");
         assert_eq!(settings.subtitle_mode, "both");
         assert_eq!(settings.bilingual_order, BilingualOrder::OriginalFirst);

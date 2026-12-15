@@ -979,8 +979,7 @@ button.history-toggle {
   background: transparent;
   font-size: 12px;
 }
-button.history-toggle:hover:not(:disabled),
-.welcome-tools > button:hover:not(:disabled) { background: rgb(255 255 255 / 9%); }
+button.history-toggle:hover:not(:disabled) { background: rgb(255 255 255 / 9%); }
 .history-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
 .window-chrome {
   position: absolute;
@@ -1003,7 +1002,7 @@ button.history-toggle:hover:not(:disabled),
   display: flex;
   gap: 2px;
 }
-.welcome-tools > button {
+.welcome-tools > button, .welcome-language {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1016,7 +1015,27 @@ button.history-toggle:hover:not(:disabled),
   background: transparent;
   color: #bec0cb;
 }
-.welcome-tools > button:hover {
+.welcome-language {
+  position: relative;
+  width: auto;
+  gap: 5px;
+  padding: 0 7px;
+  font-size: 12px;
+  font-weight: 550;
+}
+.welcome-language select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.welcome-language:has(select:focus-visible) {
+  outline: 2px solid var(--glass-focus);
+  outline-offset: 2px;
+}
+.welcome-tools > button:hover:not(:disabled), .welcome-language:hover {
   color: #fff;
   background: rgb(255 255 255 / 9%);
 }

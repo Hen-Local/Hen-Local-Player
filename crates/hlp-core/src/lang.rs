@@ -116,32 +116,16 @@ pub fn default_target(locale: &str) -> LangCode {
     LangCode(default_subtitle_languages([locale]).1.into())
 }
 
-/// Spoken input and translation output for a fresh installation, in OS preference order.
+/// Detect speech from the audio. OS preferences only choose the translation target.
 pub fn default_subtitle_languages(
     locales: impl IntoIterator<Item = impl AsRef<str>>,
 ) -> (&'static str, &'static str) {
-    let mut target = None;
-    let mut alternate_spoken = None;
-    for language in locales
+    let target = locales
         .into_iter()
         .filter_map(|l| locale_language(l.as_ref()))
-    {
-        if language.hy_mt2_target {
-            target.get_or_insert(language.code);
-        }
-        if language.code == "zh-Hant" {
-            alternate_spoken.get_or_insert("zh");
-        } else if language.code != "en" && language.qwen3_asr_name.is_some() {
-            alternate_spoken.get_or_insert(language.code);
-        }
-    }
-    let target = target.unwrap_or("en");
-    let source = if target == "en" {
-        alternate_spoken.unwrap_or("auto")
-    } else {
-        "en"
-    };
-    (source, target)
+        .find(|language| language.hy_mt2_target)
+        .map_or("en", |language| language.code);
+    ("auto", target)
 }
 #[cfg(test)]
 mod tests {
@@ -192,21 +176,21 @@ mod tests {
     }
 
     #[test]
-    fn fresh_subtitle_languages_follow_preference_order() {
-        for (locales, expected) in [
-            (vec!["zh-Hans-CN", "en-US"], ("en", "zh")),
-            (vec!["zh-TW"], ("en", "zh-Hant")),
-            (vec!["zh-Hans-TW"], ("en", "zh")),
-            (vec!["fil-PH"], ("en", "tl")),
-            (vec!["sv-SE", "de-DE"], ("en", "de")),
-            (vec!["en-US", "en-GB", "fr-CA"], ("fr", "en")),
-            (vec!["en-US", "zh-Hant-TW"], ("zh", "en")),
-            (vec!["en-US", "gu-IN"], ("auto", "en")),
-            (vec!["fi-FI"], ("fi", "en")),
-            (vec!["en-US"], ("auto", "en")),
-            (vec![], ("auto", "en")),
+    fn fresh_subtitles_detect_speech_and_follow_target_preference_order() {
+        for (locales, target) in [
+            (vec!["zh-Hans-CN", "en-US"], "zh"),
+            (vec!["zh-TW"], "zh-Hant"),
+            (vec!["zh-Hans-TW"], "zh"),
+            (vec!["fil-PH"], "tl"),
+            (vec!["sv-SE", "de-DE"], "de"),
+            (vec!["en-US", "en-GB", "fr-CA"], "en"),
+            (vec!["en-US", "zh-Hant-TW"], "en"),
+            (vec!["en-US", "gu-IN"], "en"),
+            (vec!["fi-FI"], "en"),
+            (vec!["en-US"], "en"),
+            (vec![], "en"),
         ] {
-            assert_eq!(default_subtitle_languages(locales), expected);
+            assert_eq!(default_subtitle_languages(locales), ("auto", target));
         }
     }
 }

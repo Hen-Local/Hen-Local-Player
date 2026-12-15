@@ -65,8 +65,8 @@ export function languageName(code: string | null, locale: string, native = false
   }
   return label
 }
-function localeLanguage(locale: string) {
-  const [base, ...subtags] = locale.toLowerCase().split(/[.@]/)[0].replaceAll('_', '-').split('-')
+export function localeCode(locale: string) {
+  const [base, ...subtags] = locale.trim().toLowerCase().split(/[.@]/)[0].replaceAll('_', '-').split('-')
   let code = base
   if (base === 'zh') {
     const scriptOrRegion = subtags.find(tag => ['hans', 'hant', 'tw', 'hk', 'mo'].includes(tag))
@@ -74,16 +74,11 @@ function localeLanguage(locale: string) {
   } else if (base === 'fil') code = 'tl'
   else if (base === 'iw') code = 'he'
   else if (base === 'in') code = 'id'
-  return languages.find(language => language.code === code)
+  return code
 }
 
 export function defaultSubtitleLanguages(locales: readonly string[]) {
-  const preferred = locales.map(localeLanguage)
+  const preferred = locales.map(localeCode).map(code => languages.find(language => language.code === code))
   const targetLanguage = preferred.find(language => language?.target)?.code ?? 'en'
-  if (targetLanguage !== 'en') return { sourceLanguage: 'en', targetLanguage }
-
-  const alternate = preferred.find(language =>
-    language && language.code !== 'en' && (language.spoken || language.code === 'zh-Hant'))
-  const sourceLanguage = alternate?.code === 'zh-Hant' ? 'zh' : alternate?.code ?? 'auto'
-  return { sourceLanguage, targetLanguage }
+  return { sourceLanguage: 'auto', targetLanguage }
 }

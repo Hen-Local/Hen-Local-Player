@@ -6,7 +6,7 @@ import type {
   Settings,
 } from './types'
 import { defaults } from './defaults'
-import { loadMessages, resolveUiLanguage } from './i18n'
+import { isUiLanguage, loadMessages, resolveUiLanguage } from './i18n'
 import { readSubtitleFile } from './subtitle-tracks'
 import mediaExtensions from '../../../media-formats.json'
 import { version } from '../../package.json'
@@ -41,6 +41,9 @@ export class MockBackend implements Backend {
   async version() { return version }
   private events = new EventTarget()
   private settings = { ...defaults(), ...stored<Partial<Settings>>('settings', {}) }
+  constructor() {
+    if (!isUiLanguage(this.settings.uiLanguage)) this.settings.uiLanguage = 'system'
+  }
   // Browser file grants and their object URLs last for this page session only.
   private recent: RecentItem[] = []
   private sources = new Map<string, string>()

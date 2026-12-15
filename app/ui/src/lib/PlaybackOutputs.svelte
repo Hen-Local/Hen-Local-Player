@@ -123,7 +123,7 @@
       aria-haspopup="menu" aria-expanded={!!open} aria-controls={open ? 'playback-outputs' : undefined}
       onpointerenter={hover} onclick={toggle}><Icon name="more" size={19} /></button>
     {#if open}
-      <div bind:this={menu} id="playback-outputs" role="menu" aria-label={p.t('more')} dir={p.locale === 'ar' || p.locale === 'fa' ? 'rtl' : 'ltr'}>
+      <div bind:this={menu} id="playback-outputs" role="menu" aria-label={p.t('more')}>
         {#if pipAvailable}
           <button role="menuitemcheckbox" aria-checked={pipActive} tabindex="-1"
             onclick={() => { onpip(); close() }}>

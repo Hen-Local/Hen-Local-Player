@@ -88,13 +88,13 @@
 </section>
 
 <style>
-  .software-update { padding-block: 0 16px; }
+  .software-update { padding-block: 16px; }
   .version-row { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,44%); gap: 10px; align-items: center; }
   .version-summary strong { font-size: 15px; }
   .version-summary p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; color: var(--muted); margin: 4px 0 0; font-size: 12px; }
   .version-summary bdi { color: var(--ink); font-weight: 650; font-variant-numeric: tabular-nums; }
-  .check-updates { width: min(100%, 11.5em); height: 34px; justify-self: end; }
-  .check-updates, .update-feedback :is(button, span) { display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+  .check-updates { min-width: min(100%, 11.5em); min-height: 34px; justify-self: end; }
+  .check-updates, .update-feedback button { max-width: 100%; text-wrap: balance; overflow-wrap: anywhere; }
   .history { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 46%); gap: 0 8px; margin-block: 8px; }
   .history > :global(.disclosure) { display: contents; }
   .history > :global(.disclosure > .disclosure-trigger) { grid-column: 1; grid-row: 1; }
@@ -108,5 +108,5 @@
   .history .error { color: #ffaeaa; }
   .update-preference { display: flex; font-size: 13px; font-weight: 450; line-height: 1.4; }
   .accessible-hint { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
-  @media (max-width: 575px) { .software-update { padding-bottom: 12px; } }
+  @media (max-width: 575px) { .software-update { padding-block: 12px; } }
 </style>

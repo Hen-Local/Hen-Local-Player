@@ -62,7 +62,7 @@ export default {
   themeBlue: 'Blue',
   themeOrange: 'Orange',
   themePink: 'Pink',
-  themeGreen: 'Green',
+  themeGreen: 'Neon Green',
   saveFrame: 'Save Frame…',
   frameSaved: 'Frame saved.',
   captureFailed: 'Could not capture this frame.',

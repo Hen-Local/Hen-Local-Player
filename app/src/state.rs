@@ -3,10 +3,30 @@ use anyhow::{Context, Result};
 use hlp_core::{settings::Settings, types::*};
 use hlp_pipeline::{store, AsrClient, Session, SessionHandle, SharedEngines};
 use parking_lot::Mutex as SyncMutex;
-use std::{path::PathBuf, sync::Arc};
+use std::{
+    collections::HashMap,
+    path::PathBuf,
+    sync::{Arc, LazyLock},
+};
 use tauri::AppHandle;
 use tokio::sync::Mutex;
 use tokio_util::sync::CancellationToken;
+
+static INTERFACE_LANGUAGES: LazyLock<HashMap<String, String>> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("../interface-languages.json")).expect("interface languages")
+});
+
+fn supports_interface_language(code: &str) -> bool {
+    code == "system" || INTERFACE_LANGUAGES.contains_key(code)
+}
+
+fn migrate_settings(mut settings: Settings) -> Settings {
+    // A retired catalog must not invalidate unrelated playback and subtitle preferences.
+    if !supports_interface_language(&settings.ui_language) {
+        settings.ui_language = "system".into();
+    }
+    settings
+}
 
 pub struct OpenFile {
     pub path: PathBuf,
@@ -127,8 +147,7 @@ fn validate(s: &Settings) -> Result<()> {
         "Invalid display preference"
     );
     anyhow::ensure!(
-        s.ui_language == "system"
-            || lookup(&s.ui_language).is_some_and(|l| l.qwen3_asr_name.is_some()),
+        supports_interface_language(&s.ui_language),
         "Unsupported interface language"
     );
     anyhow::ensure!(
@@ -202,6 +221,7 @@ impl Desktop {
     pub async fn new() -> Result<Self> {
         let root = store::data_root();
         let settings: Settings = store::read(&root.join("settings.json"))
+            .map(migrate_settings)
             .filter(|s| validate(s).is_ok())
             .unwrap_or_default();
         let engines = SharedEngines::new(&settings).await?;
@@ -230,23 +250,37 @@ impl Desktop {
 
 #[cfg(test)]
 mod tests {
-    use super::validate;
-    use hlp_core::{lang::languages, settings::Settings};
+    use super::{migrate_settings, validate, INTERFACE_LANGUAGES};
+    use hlp_core::settings::Settings;
 
     #[test]
-    fn interface_language_accepts_system_and_every_spoken_language() {
+    fn interface_languages_are_independent_of_subtitle_languages() {
         let mut settings = Settings::default();
-        assert!(validate(&settings).is_ok());
-        for lang in languages() {
-            settings.ui_language = lang.code.to_owned();
-            assert_eq!(
-                validate(&settings).is_ok(),
-                lang.qwen3_asr_name.is_some(),
-                "{}",
-                lang.code
-            );
+        for code in std::iter::once("system").chain(INTERFACE_LANGUAGES.keys().map(String::as_str))
+        {
+            settings.ui_language = code.into();
+            assert!(validate(&settings).is_ok(), "{code}");
+            assert_eq!(migrate_settings(settings.clone()).ui_language, code);
         }
-        settings.ui_language = "unrecognized".to_owned();
-        assert!(validate(&settings).is_err());
+        for code in ["yue", "pt", "pl", "unrecognized"] {
+            settings.ui_language = code.into();
+            assert!(validate(&settings).is_err(), "{code}");
+        }
+    }
+
+    #[test]
+    fn retired_interface_language_preserves_other_preferences() {
+        let settings = migrate_settings(Settings {
+            ui_language: "yue".into(),
+            accent_theme: "neon-pink".into(),
+            source_language: "ja".into(),
+            target_language: "fr".into(),
+            ..Settings::default()
+        });
+        assert!(validate(&settings).is_ok());
+        assert_eq!(settings.ui_language, "system");
+        assert_eq!(settings.accent_theme, "neon-pink");
+        assert_eq!(settings.source_language, "ja");
+        assert_eq!(settings.target_language, "fr");
     }
 }

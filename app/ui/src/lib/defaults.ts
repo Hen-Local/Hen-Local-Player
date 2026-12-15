@@ -13,7 +13,7 @@ export function defaults(): Settings {
   return {
     autoDownloadUpdates: false,
     uiLanguage: 'system',
-    accentTheme: /Mac/.test(navigator.platform) ? 'system' : 'neon-green',
+    accentTheme: 'neon-green',
     ...defaultSubtitleLanguages(navigator.languages.length ? navigator.languages : [navigator.language]),
     subtitleMode: defaultSubtitleMode,
     bilingualOrder: 'translation-first',

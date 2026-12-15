@@ -7,7 +7,8 @@
   import { observeSystemAccent } from './lib/system-accent'
   import { updateInterval } from './lib/app-updates.svelte'
   import { applyNativeMenu } from './lib/i18n/native-menu'
-  import { loadMessages, resolveUiLanguage } from './lib/i18n'
+  import { interfaceLanguages, loadMessages, resolveUiLanguage, uiLanguageTag } from './lib/i18n'
+  import InterfaceLanguage from './lib/InterfaceLanguage.svelte'
   import Icon from './lib/Icon.svelte'
   import Player from './lib/Player.svelte'
   import PlayerSettings from './lib/PlayerSettings.svelte'
@@ -284,8 +285,7 @@
     return () => { mounted = false; observer.disconnect() }
   })
   $effect(() => {
-    document.documentElement.lang = p.locale === 'tl' ? 'fil' : p.locale
-    document.documentElement.dir = ['ar', 'fa'].includes(p.locale) ? 'rtl' : 'ltr'
+    document.documentElement.lang = uiLanguageTag(p.locale)
     document.documentElement.dataset.accentTheme = p.settings.accentTheme
     document.title = p.media ? p.media.title + ' · ' + p.t('app') : p.t('app')
     if (!!p.media !== wasPlayingFile) {
@@ -335,6 +335,12 @@
       <span data-tauri-drag-region class="window-title" dir="auto">{p.media.title}</span>
     {:else}
       <div class="welcome-tools" dir="ltr">
+        <span class="welcome-language">
+          <Icon name="globe" size={16} />
+          <span aria-hidden="true">{interfaceLanguages[p.locale]}</span>
+          <Icon name="down" size={13} />
+          <InterfaceLanguage />
+        </span>
         <button class="welcome-settings" aria-label={p.t('settings')} title={p.t('settings')}
           onclick={() => (p.dialog = 'settings')}><Icon name="gear" size={19}/></button>
       </div>

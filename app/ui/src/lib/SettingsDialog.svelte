@@ -8,8 +8,7 @@
   import repository from '../../../release-repository.txt?raw'
   import { invoke } from '@tauri-apps/api/core'
   import { player as p, backend, mockMode } from './stores.svelte'
-  import { interfaceLanguages } from './i18n'
-  import { languageName } from './languages'
+  import InterfaceLanguage from './InterfaceLanguage.svelte'
   import { size } from './format'
   import type { Settings } from './types'
   let { systemAccentAvailable }: { systemAccentAvailable: boolean } = $props()
@@ -77,18 +76,10 @@
     </nav>
   {/snippet}
   {#if tab === 'general'}
-    <SoftwareUpdate />
     <div class="group choices">
       <label class="field-row">
         <span>{p.t('uiLang')}</span>
-        <SelectField>
-          <select value={p.settings.uiLanguage} onchange={(e) => set('uiLanguage', e.currentTarget.value)}>
-            <option value="system">{p.t('system')}</option>
-            {#each interfaceLanguages as language (language.code)}
-              <option value={language.code} lang={language.code} dir="auto">{languageName(language.code, language.code)}</option>
-            {/each}
-          </select>
-        </SelectField>
+        <SelectField><InterfaceLanguage /></SelectField>
       </label>
       <label class="field-row">
         <span>{p.t('accentColor')}</span>
@@ -101,6 +92,7 @@
         </SelectField>
       </label>
     </div>
+    <SoftwareUpdate />
     <div class="group resources">
       <div class="resource-row">
         <div class="resource-detail">
@@ -255,9 +247,9 @@
     display: grid;
     gap: 12px;
     padding-block: 18px;
-    border-top: 1px solid var(--hairline);
   }
-  .group:last-child { padding-bottom: 0; }
+  .group.choices { padding-top: 0; border-bottom: 1px solid var(--hairline); }
+  .group.resources { padding-bottom: 0; border-top: 1px solid var(--hairline); }
   .field-row, .resource-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 46%);

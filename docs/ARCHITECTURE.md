@@ -54,11 +54,15 @@ The pinned upstream MLX release includes libmlx.a, libmlxc.a, libgguflib.a and m
 
 ## Interface languages
 
-The language picker uses the 30 spoken-language entries in the player’s Qwen3-ASR table. Cantonese has its own catalog. The 22 Chinese regional accents listed on the model card are recognition variants. The app bundles its interface translations locally and uses the same catalog for the webview and its native menu commands. System mode matches the user’s preferred languages in order. Arabic and Persian use right-to-left layout, and the media timeline keeps its playback direction. [Qwen3-ASR model card](https://huggingface.co/Qwen/Qwen3-ASR-1.7B)
+The welcome screen, Settings and Rust preference validation share the ten offline interface choices in `app/interface-languages.json`. The webview and native commands use the same active catalog. Norwegian uses Bokmål (`nb`). System mode also maps generic Norwegian tags such as `no-NO` to this catalog. [The Norwegian University of Science and Technology](https://www.ntnu.edu/now/info/norwegian) describes Bokmål and Nynorsk as the two written forms of Norwegian.
+
+The Chinese interface choices are Simplified and Traditional. The Traditional Chinese text began with a local OpenCC conversion of `app/ui/src/lib/i18n/zh.ts`, edited for Taiwanese player terminology and macOS menu labels. OpenCC is not a runtime dependency. In System mode, `zh-Hans` and `zh-Hant` override the region. Without a script, `zh-TW`, `zh-HK` and `zh-MO` use Traditional Chinese.
+
+System mode matches preferred languages in order and falls back to English. A saved interface language without a catalog reverts to System when preferences load. The speech and translation menus continue to use the separate model inventories of 30 spoken languages and 38 translation targets. Fresh settings use the `neon-green` accent (`#51f91b`) on every platform. Saved accents, including the macOS system option, take precedence.
 
 ## Verification notes
 
-- On macOS, the pinned `sys-locale` implementation reads the ordered list from `CFLocaleCopyPreferredLanguages`. Fresh subtitle settings select the first language in that list that Hy-MT2 can produce. The browser preview applies the same selection to `navigator.languages`. Existing settings store concrete language codes.
+- On macOS, the pinned `sys-locale` implementation reads the ordered list from `CFLocaleCopyPreferredLanguages`. Fresh subtitle settings select the first language in that list that Hy-MT2 can produce as the translation target. The browser preview applies the same selection to `navigator.languages`. Both default to `auto` for speech recognition regardless of system language and preserve saved language choices.
 
 - sherpa-onnx 2.0.3 exposes `OfflineModelConfig::qwen3_asr` with convolutional frontend, encoder, decoder and tokenizer paths. The Rust VAD API gives the global segment start in samples and sample count through `start()` and `n()`.
 - The local Qwen3-ASR generation config lists EOS IDs 151643 and 151645. The tokenizer config includes the added token `<asr_text>`.

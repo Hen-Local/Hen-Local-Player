@@ -9,7 +9,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 import { capMimes } from './format'
 import { lastStartedCue } from './subtitle-tracks'
 import en from './i18n/en'
-import type { Messages } from './i18n'
+import type { Messages, UiLanguage } from './i18n'
 import type {
   ComponentStatus,
   Cue,
@@ -81,7 +81,7 @@ class PlayerState {
   error = $state('')
   notice = $state('')
   video = $state.raw<HTMLVideoElement | null>(null)
-  interfaceCopy = $state.raw<{ locale: string; messages: Messages }>({ locale: 'en', messages: en })
+  interfaceCopy = $state.raw<{ locale: UiLanguage; messages: Messages }>({ locale: 'en', messages: en })
   locale = $derived(this.interfaceCopy.locale)
   private originalQueue = $state.raw<QueueItem[]>([])
   private modifiedTimes = $state.raw(new Map<QueueItem, number | null>())
