@@ -53,4 +53,6 @@ In **Playlist**, video files show frame previews when available. A waveform mark
 
 ## Update the app
 
-Open **Settings → General** to see the installed version. Choose **Check for Updates** to check the project’s GitHub releases. Select a newer version, download it, then choose **Restart and Install**. You can enable **Download Updates Automatically** and choose when to restart.
+The welcome screen shows the installed version beside **Hen Local Player**. Choose **Check for Updates** beside the language menu or in **Settings → General**. If an update is available, the same button shows the new version. Click it again to download, verify and install the update and restart the player.
+
+**Release History** in General lets you read release notes or choose another compatible newer version. If you enable **Download Updates Automatically**, the player checks while idle and waits for you to choose **Restart and Install**.

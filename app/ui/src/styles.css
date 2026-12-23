@@ -31,15 +31,6 @@
   --mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
 }
 :root[data-accent-theme="neon-blue"] { --on-indicator: white; }
-@media (forced-colors: none) {
-  :root[data-accent-theme="neon-blue"] .float-bar button:is(.panel-toggle[aria-expanded="true"], .generate-trigger.active) svg {
-    color: white;
-    background: var(--indicator-accent);
-    border-radius: 4px;
-    box-shadow: 0 0 0 3px var(--indicator-accent);
-    filter: none;
-  }
-}
 :root[data-accent-theme="neon-green"] { --accent: #51f91b; --glass-accent: var(--accent); --indicator-accent: var(--accent); --accent-on-solid: #101112; --accent-soft: #ecffe6; --accent-text: #176d09; }
 :root[data-accent-theme="neon-orange"] { --accent: #ff5705; --glass-accent: #ffbc96; --indicator-accent: var(--accent); --accent-on-solid: #101112; --accent-soft: #fff0e9; --accent-text: #9c3500; }
 :root[data-accent-theme="neon-pink"] { --accent: #ff0073; --glass-accent: #ffb7d4; --indicator-accent: var(--accent); --accent-on-solid: #101112; --accent-soft: #ffe8f2; --accent-text: #a8004c; }
@@ -849,6 +840,17 @@ html.native-mac, html.native-mac body, html.native-mac #app { background: transp
 .welcome-heading, .idle-brand, .start-actions { display: flex; align-items: center; }
 .welcome-heading { flex: none; justify-content: space-between; flex-wrap: wrap; gap: 14px 16px; }
 .idle-brand { gap: 12px; }
+.app-version {
+  margin-inline-start: -4px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 9%);
+  color: #d6d9e3;
+  font-size: 12px;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
 .hen-mark {
   flex: none;
   width: 48px;
@@ -995,10 +997,13 @@ button.history-toggle:hover:not(:disabled) { background: rgb(255 255 255 / 9%); 
   top: 6px;
   right: 9px;
   display: flex;
+  align-items: center;
+  max-width: calc(100% - 92px);
   gap: 2px;
 }
-.welcome-tools > button, .welcome-language {
+.welcome-tools > .welcome-settings, .welcome-language {
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
   pointer-events: auto;
@@ -1012,6 +1017,7 @@ button.history-toggle:hover:not(:disabled) { background: rgb(255 255 255 / 9%); 
 }
 .welcome-language {
   position: relative;
+  overflow: clip;
   width: auto;
   gap: 5px;
   padding: 0 7px;
@@ -1030,7 +1036,7 @@ button.history-toggle:hover:not(:disabled) { background: rgb(255 255 255 / 9%); 
   outline: 2px solid var(--glass-focus);
   outline-offset: 2px;
 }
-.welcome-tools > button:hover:not(:disabled), .welcome-language:hover {
+.welcome-settings:hover:not(:disabled), .welcome-language:hover {
   color: #fff;
   background: rgb(255 255 255 / 9%);
 }
@@ -1124,6 +1130,7 @@ button.history-toggle:hover:not(:disabled) { background: rgb(255 255 255 / 9%); 
   cursor: default;
 }
 @media (max-width: 530px) {
+  .welcome-language > span, .welcome-language > svg:last-of-type { display: none; }
   .idle-stage { --welcome-top: max(48px, 13dvh); }
   .welcome { row-gap: 18px; }
   .welcome-heading { align-items: flex-start; flex-direction: column; gap: 14px; }

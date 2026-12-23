@@ -368,16 +368,25 @@
     color: #f7f8fa;
     background: transparent;
     box-shadow: none;
-    transition: opacity var(--transport-fade) ease-in-out;
+    transition: opacity var(--transport-fade) ease-in-out, background-color 110ms, box-shadow 110ms;
   }
-  .float-bar :global(button.float-button:active:not(:disabled)) { background: rgb(255 255 255 / 23%); }
+  .float-bar :global(button.float-button:is(.panel-toggle[aria-expanded='true'], .generate-trigger.active)) {
+    --selected-fill: var(--accent);
+    background-color: var(--selected-fill);
+    color: var(--accent-on-solid);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 24%);
+  }
+  .float-bar :global(button.float-button:hover:is(:enabled, .active)) {
+    background-color: color-mix(in srgb, var(--selected-fill, transparent) 80%, white);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 55%);
+  }
+  .float-bar :global(button.float-button:active:enabled) {
+    background-color: color-mix(in srgb, var(--selected-fill, transparent) 66%, white);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 80%);
+  }
   .float-bar :global(button.float-button:focus-visible) {
     outline: 2px solid var(--glass-focus);
     outline-offset: 2px;
-  }
-  .float-bar :global(.panel-toggle[aria-expanded='true'] svg) {
-    color: var(--indicator-accent);
-    filter: var(--indicator-shadow);
   }
   .tool-actions > :global(button.generate-trigger) {
     position: relative;
@@ -551,7 +560,11 @@
     .scrub-track .buffer { background: GrayText; }
     .scrub-track .progress { background: CanvasText; }
     .scrub-track b { background: CanvasText; box-shadow: 0 0 0 1px Canvas; }
-    .float-bar :global(.panel-toggle[aria-expanded='true'] svg) { forced-color-adjust: none; }
+    .float-bar :global(button.float-button:is(.panel-toggle[aria-expanded='true'], .generate-trigger.active)) {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+    .float-bar :global(button.float-button:hover:enabled) { outline: 1px solid ButtonText; }
   }
   .timeline-input {
     position: absolute;

@@ -117,6 +117,7 @@
   }
   :global(.watching:has(.player-dialog.sheet[open]) .window-chrome) { opacity: 1; }
   :global(.app) .player-dialog.preferences[open] {
+    --glass-fill: var(--glass-sheen), rgb(20 26 36 / 80%);
     display: grid;
     grid-template-columns: minmax(128px, 21%) minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);

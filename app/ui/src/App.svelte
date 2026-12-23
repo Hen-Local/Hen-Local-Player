@@ -9,6 +9,7 @@
   import { applyNativeMenu } from './lib/i18n/native-menu'
   import { interfaceLanguages, loadMessages, resolveUiLanguage, uiLanguageTag } from './lib/i18n'
   import InterfaceLanguage from './lib/InterfaceLanguage.svelte'
+  import UpdateButton from './lib/UpdateButton.svelte'
   import Icon from './lib/Icon.svelte'
   import Player from './lib/Player.svelte'
   import PlayerSettings, { type InspectorTab } from './lib/PlayerSettings.svelte'
@@ -240,6 +241,7 @@
   }
   onMount(() => {
     document.documentElement.classList.toggle('native-mac', nativeMac)
+    void appUpdates.loadLocal()
     const stopAccent = mac ? observeSystemAccent(backend) : undefined
     const stopDragging = !mockMode && enableWindowDragging(shell,
       () => !p.fullscreen && !p.dialog,
@@ -266,7 +268,7 @@
     const eligible = () => p.settings.autoDownloadUpdates && !p.media
     const check = async () => {
       const version = await appUpdates.automatic(eligible)
-      if (version && eligible() && !p.dialog) p.toast(p.t('readyToRestartNotice').replace('{version}', version))
+      if (version && eligible() && !p.dialog) p.toast(p.t('updateReady').replace('{version}', version))
     }
     let daily: number
     const initial = window.setTimeout(() => {
@@ -321,6 +323,9 @@
           <div class="idle-brand">
             <span class="hen-mark" aria-hidden="true"></span>
             <h1>{p.t('app')}</h1>
+            {#if appUpdates.version}
+              <bdi class="app-version" dir="ltr" title={p.t('installedVersion')}>v{appUpdates.version}</bdi>
+            {/if}
           </div>
           <div class="start-actions">
             <button class="open-file" onclick={() => p.chooseMedia()} title={p.t('open') + ' / ' + p.t('openFolder') + (mac ? ' (⌘O)' : '')}>
@@ -341,6 +346,7 @@
       <span data-tauri-drag-region class="window-title" dir="auto">{p.media.title}</span>
     {:else}
       <div class="welcome-tools" dir="ltr">
+        <UpdateButton home />
         <span class="welcome-language">
           <Icon name="globe" size={16} />
           <span aria-hidden="true">{interfaceLanguages[p.locale]}</span>

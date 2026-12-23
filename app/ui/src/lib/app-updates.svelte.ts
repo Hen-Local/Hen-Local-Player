@@ -7,6 +7,7 @@ export class AppUpdates {
   releases = $state.raw<AppRelease[] | null>(null)
   selected = $state('')
   prepared = $state<string | null>(null)
+  latest = $derived(this.releases?.find(release => release.installable)?.version)
   task = $state<'idle' | 'checking' | 'downloading' | 'installing'>('idle')
   progress = $state<{ downloaded: number; total: number | null } | null>(null)
   error = $state('')
@@ -42,15 +43,16 @@ export class AppUpdates {
     try {
       const [releases] = await Promise.all([this.backend.call('list_app_releases'), this.loadLocal()])
       this.releases = releases
-      this.selected = releases.find(release => release.installable)?.version ?? releases[0]?.version ?? ''
+      this.selected = this.latest ?? releases[0]?.version ?? ''
     } catch (error) {
+      this.releases = null
       this.failed(error)
     } finally {
       this.task = 'idle'
     }
   }
 
-  async download(version: string) {
+  private async download(version: string) {
     if (this.task !== 'idle' || !this.releases?.some(release => release.version === version && release.installable)) return
     this.task = 'downloading'
     this.progress = null
@@ -71,9 +73,14 @@ export class AppUpdates {
     }
   }
 
-  async install() {
-    const version = this.prepared
-    if (!version || this.task !== 'idle') return
+  // Only a click that explicitly confirms a version may reach installation.
+  async apply(version: string, beforeRestart: () => boolean) {
+    if (this.task !== 'idle') return
+    if (this.prepared !== version) {
+      await this.download(version)
+      if (this.error || this.prepared !== version) return
+    }
+    if (!beforeRestart()) return
     this.task = 'installing'
     this.error = ''
     try {
@@ -92,9 +99,9 @@ export class AppUpdates {
     await this.loadLocal()
     if (!enabledAndIdle() || this.task !== 'idle') return
     if (Date.now() - this.lastCheck >= updateInterval) await this.check()
-    const latest = this.releases?.find(release => release.installable)
-    if (this.error || !enabledAndIdle() || !latest || this.prepared === latest.version) return
-    await this.download(latest.version)
-    return this.prepared === latest.version ? latest.version : undefined
+    const latest = this.latest
+    if (this.error || !enabledAndIdle() || !latest || this.prepared === latest) return
+    await this.download(latest)
+    return this.prepared === latest ? latest : undefined
   }
 }

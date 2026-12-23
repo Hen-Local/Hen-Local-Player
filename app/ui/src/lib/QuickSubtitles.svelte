@@ -48,10 +48,6 @@
 
 <style>
   .generate-trigger.active:disabled { opacity: 1; }
-  .generate-trigger.active :global(svg) {
-    color: var(--indicator-accent);
-    filter: var(--indicator-shadow);
-  }
   .generate-trigger.busy span {
     flex: none;
     font-variant-numeric: tabular-nums;
@@ -68,4 +64,5 @@
     margin: 0;
     background-color: rgb(255 255 255 / 24%);
   }
+  .generate-trigger.active progress { --indicator-accent: currentColor; }
 </style>

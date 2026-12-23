@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "check": "svelte-check --tsconfig ./tsconfig.json && node scripts/check-locales.mjs"
+    "check": "svelte-check --tsconfig ./tsconfig.json && node scripts/check-locales.mjs && node scripts/check-app-updates.mjs"
   },
   "dependencies": {
     "svelte": "^5.39.0",

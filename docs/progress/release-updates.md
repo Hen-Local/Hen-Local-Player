@@ -5,7 +5,7 @@
 1. Set the version with `python3 scripts/version.py set <version>`. Verify it with `python3 scripts/version.py check`, then commit and tag the same revision as `v<version>`.
 2. In Actions, select **Publish signed macOS release**, choose **Run workflow**, and select that tag. The workflow checks the version and repository before building on a macOS arm64 runner. The runner imports the Developer ID certificate into a temporary keychain and removes it after the job.
 3. The build runs `bash scripts/build_macos_app.sh --updater`. It signs and notarizes the app, staples its ticket, verifies the updater archive, and then signs, notarizes and staples the DMG. `scripts/prepare_app_release.py` signs the update and verifies it against the public key embedded in the app.
-4. GitHub Releases hosts the DMG, the update archive, its signature and `latest.json`. Public downloads work without an account. In the app, **Settings → General → Software Update** lists published stable releases. An installation of the original private 0.1.0 build can switch to this channel by installing the public DMG once.
+4. GitHub Releases hosts the DMG, the update archive, its signature and `latest.json`. Public downloads work without an account. In the app, use **Check for Updates** on the welcome screen or open **Settings → General → Release History** to browse stable releases. The updater only offers higher versions. To replace a build with the same version number or switch from the original private 0.1.0 build, quit the app and install the public DMG manually.
 
 ## Release credentials
 

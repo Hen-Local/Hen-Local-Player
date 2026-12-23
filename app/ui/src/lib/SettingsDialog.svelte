@@ -76,6 +76,7 @@
       {/each}
     </nav>
   {/snippet}
+  <h3 class="section-title">{p.t(tab)}</h3>
   {#if tab === 'general'}
     <div class="group choices">
       <label class="field-row">
@@ -96,14 +97,14 @@
     <SoftwareUpdate />
     <div class="group resources">
       <div class="resource-row">
-        <div class="resource-detail">
-          <strong>{p.t('models')}</strong>
+        <span>{p.t('models')}</span>
+        <div class="resource-controls">
           {#if p.components.length}
             <small>{p.components.filter((c) => c.ready).length}/{p.components.length} {p.t('installed')}</small>
           {/if}
+          <button bind:this={setupButton} onclick={() => (showingSetup = true)}
+            title={p.t('defaultModels') + ' · Qwen3-ASR ' + (p.settings.asrModel.startsWith('sherpa') ? '0.6B' : '1.7B') + ' + Hy-MT2 1.8B'}>{p.t('setup')}</button>
         </div>
-        <button bind:this={setupButton} onclick={() => (showingSetup = true)}
-          title={p.t('defaultModels') + ' · Qwen3-ASR ' + (p.settings.asrModel.startsWith('sherpa') ? '0.6B' : '1.7B') + ' + Hy-MT2 1.8B'}>{p.t('setup')}</button>
       </div>
       <div class="resource-row">
         <span title={p.t('linkTools')}>yt-dlp</span>
@@ -238,9 +239,11 @@
   }
   .categories :global(svg) { flex: none; }
   :global(.app .player-dialog) .categories button[aria-current="page"] {
-    background: var(--surface-selection);
+    background: color-mix(in srgb, var(--indicator-accent) 23%, var(--control-fill));
+    color: color-mix(in srgb, var(--glass-accent) 60%, white);
     font-weight: 650;
   }
+  .section-title { margin: 1px 0 20px; font-size: 21px; letter-spacing: -.025em; }
   @media (forced-colors: active) {
     .categories button[aria-current="page"] { outline: 1px solid Highlight; outline-offset: -2px; }
   }
@@ -261,11 +264,15 @@
     font-weight: 550;
     overflow-wrap: anywhere;
   }
-  .resource-row { grid-template-columns: minmax(0, 1fr) fit-content(49%); }
+  .resource-row { grid-template-columns: minmax(0, 1fr) fit-content(66%); }
   .resource-row button, .resource-row a { font-size: 12px; justify-self: end; }
-  .resource-detail { display: grid; gap: 3px; }
-  .resource-detail strong { font-size: 13px; font-weight: 600; }
-  .resource-detail small { font-size: 12px; font-weight: 400; }
+  .resource-controls { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
+  .resource-controls small { font-size: 12px; font-weight: 450; text-align: end; }
+  :global(.app .preferences) .resource-row button {
+    color: var(--glass-accent);
+    min-height: 34px;
+    min-width: 0;
+  }
   .section-fields { display: grid; gap: 14px; }
   .section-fields > label { display: grid; gap: 6px; font-size: 13px; font-weight: 550; }
   .section-fields .toggle { display: flex; }
@@ -274,10 +281,13 @@
   .about-project h3 { margin: 0 0 12px; }
   .about-project a { display: inline-flex; align-items: center; gap: 7px; color: var(--glass-accent); text-underline-offset: 3px; }
   .about-project :global(svg) { flex: none; }
+  @media (max-width: 575px), (max-height: 505px) {
+    .section-title { display: none; }
+    .group { gap: 8px; padding-block: 12px; }
+  }
   @media (max-width: 575px) {
     .categories { flex-direction: row; gap: 3px; padding: 3px 10px 6px; background: transparent; }
     :global(.app .player-dialog) .categories button { flex: 1; justify-content: center; padding-inline: 3px; }
     .categories :global(svg) { display: none; }
-    .group { gap: 10px; padding-block: 12px; }
   }
 </style>
