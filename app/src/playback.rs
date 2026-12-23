@@ -13,6 +13,16 @@ static MEDIA_FORMATS: LazyLock<Vec<String>> = LazyLock::new(|| {
     serde_json::from_str(include_str!("../media-formats.json")).expect("media extensions")
 });
 
+pub(crate) fn supported_media_path(path: &Path) -> bool {
+    path.extension()
+        .and_then(|s| s.to_str())
+        .is_some_and(|ext| {
+            MEDIA_FORMATS
+                .iter()
+                .any(|format| ext.eq_ignore_ascii_case(format))
+        })
+}
+
 fn folder_files(path: &Path) -> Result<Vec<PathBuf>> {
     let mut files = Vec::new();
     // A bare CLI filename has an empty parent. Keep its relative spelling in
@@ -27,20 +37,13 @@ fn folder_files(path: &Path) -> Result<Vec<PathBuf>> {
         .flatten()
     {
         let name = entry.file_name();
-        if name.to_str().is_none() {
+        // A folder change should list the same neighbors as opening one file.
+        // In particular, a macOS ._ metadata file cannot start playback.
+        if name.to_str().is_none_or(|name| name.starts_with('.')) {
             continue;
         }
         let path = path.join(name);
-        if path
-            .extension()
-            .and_then(|s| s.to_str())
-            .is_some_and(|ext| {
-                MEDIA_FORMATS
-                    .iter()
-                    .any(|format| ext.eq_ignore_ascii_case(format))
-            })
-            && path.is_file()
-        {
+        if supported_media_path(&path) && path.is_file() {
             files.push(path);
         }
     }
@@ -51,6 +54,11 @@ fn folder_files(path: &Path) -> Result<Vec<PathBuf>> {
 pub struct FolderMedia {
     folder: PathBuf,
     files: Vec<PathBuf>,
+}
+
+fn selected_folder(folder: PathBuf) -> Result<Option<FolderMedia>> {
+    let files = folder_files(&folder)?;
+    Ok((!files.is_empty()).then_some(FolderMedia { folder, files }))
 }
 
 #[cfg(target_os = "macos")]
@@ -81,12 +89,8 @@ pub async fn choose_media_sources(
         for file in selected {
             let path = file.path().to_owned();
             if path.is_dir() {
-                let files = folder_files(&path)?;
-                if !files.is_empty() {
-                    sources.push(MediaSource::Folder(FolderMedia {
-                        folder: path,
-                        files,
-                    }));
+                if let Some(media) = selected_folder(path)? {
+                    sources.push(MediaSource::Folder(media));
                 }
             } else {
                 sources.push(MediaSource::File(path));
@@ -103,10 +107,6 @@ pub async fn choose_media_sources(
 fn siblings(source: &Path) -> Result<FolderMedia> {
     let folder = source.parent().context("Media has no folder")?;
     let mut files = folder_files(folder)?;
-    files.retain(|p| {
-        !p.file_name()
-            .is_some_and(|s| s.to_string_lossy().starts_with('.'))
-    });
     // Keep the spelling from the opener as the active row's identity on the UI.
     let exact = files.iter().position(|file| file == source);
     let selected = exact.or_else(|| {
@@ -173,14 +173,16 @@ pub async fn list_media_siblings(
 }
 
 #[tauri::command]
-pub async fn choose_media_folder(app: AppHandle, title: String) -> Result<Vec<PathBuf>, String> {
+pub async fn choose_media_folder(
+    app: AppHandle,
+    title: String,
+) -> Result<Option<FolderMedia>, String> {
     tauri::async_runtime::spawn_blocking(move || -> Result<_> {
         let Some(folder) = app.dialog().file().set_title(title).blocking_pick_folder() else {
-            return Ok(Vec::new());
+            return Ok(None);
         };
-        let files = folder_files(&folder.into_path()?)?;
-        anyhow::ensure!(!files.is_empty(), "emptyMediaFolder");
-        Ok(files)
+        let media = selected_folder(folder.into_path()?)?.context("emptyMediaFolder")?;
+        Ok(Some(media))
     })
     .await
     .map_err(|e| e.to_string())?
@@ -299,6 +301,22 @@ mod tests {
             times,
             [Some(1_600_000_004_000), None, Some(1_600_000_002_000)]
         );
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn selected_folder_keeps_its_source_and_only_playable_children() {
+        let dir = std::env::temp_dir().join(format!("hlp-活动 3-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        fs::write(dir.join("._video.mp4"), []).unwrap();
+        fs::write(dir.join("video.srt"), []).unwrap();
+        assert!(selected_folder(dir.clone()).unwrap().is_none());
+        fs::write(dir.join("video.mp4"), []).unwrap();
+        fs::write(dir.join("audio.m4a"), []).unwrap();
+        let mut media = selected_folder(dir.clone()).unwrap().unwrap();
+        media.files.sort();
+        assert_eq!(media.folder, dir);
+        assert_eq!(media.files, [dir.join("audio.m4a"), dir.join("video.mp4")]);
         fs::remove_dir_all(dir).unwrap();
     }
 

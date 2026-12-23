@@ -1,6 +1,5 @@
 <script lang="ts">
   import SelectField from './SelectField.svelte'
-  import Disclosure from './Disclosure.svelte'
   import { player as p } from './stores.svelte'
   import { displaySourceLanguage, subtitleTracks as tracks } from './subtitle-tracks.svelte'
   import { languageName } from './languages'
@@ -16,61 +15,48 @@
   const displayMode = $derived(twoLanguages ? p.settings.subtitleMode : 'original')
   const languagePair = $derived(sourceName + ' + ' + targetName)
   const displayName = $derived(displayMode === 'both' ? languagePair : displayMode === 'translation' ? targetName : sourceName)
-
-  function delay(seconds: number) {
-    if (Number.isFinite(seconds) && Number.isSafeInteger(Math.round(seconds * 1000)))
-      tracks.setDelay(Math.round(seconds * 1000))
-  }
 </script>
 
-{#if tracks.selected === 'generated'}
-  <Disclosure label={p.t('subtitleLanguages')}>
+<div class="panel-sections">
+  <section class="setting-card">
+    <h3><Icon name="globe" size={16} />{p.t('subtitleLanguages')}</h3>
     <div class="expanded-tools">
       <LanguageControls />
-      <label class="track-field display-field">
-        <span title={p.t('displayLanguage')}>{p.t('displayLanguage')}</span>
-        <SelectField>
-          <select aria-label={p.t('displayLanguage')} title={displayName} value={displayMode}
-            onchange={(e) => p.act(() => tracks.setMode(e.currentTarget.value))}>
-            <option value="original">{sourceName}</option>
-            {#if twoLanguages}
-              <option value="translation">{targetName}</option>
-              <option value="both">{languagePair}</option>
-            {/if}
-          </select>
-        </SelectField>
-      </label>
-      {#if twoLanguages && displayMode === 'both'}
+      {#if tracks.selected === 'generated'}
         <label class="track-field">
-          <span>{p.t('order')}</span>
-          <SelectField>
-            <select aria-label={p.t('order')} value={p.settings.bilingualOrder}
-              onchange={(e) => p.act(() => p.update({ bilingualOrder: e.currentTarget.value as 'translation-first' | 'original-first' }))}>
-              <option value="translation-first">{targetName} · {p.t('onTop')}</option>
-              <option value="original-first">{sourceName} · {p.t('onTop')}</option>
+          <span>{p.t('displayLanguage')}</span>
+          <SelectField displayLabel={displayName}>
+            <select aria-label={p.t('displayLanguage')} title={displayName} value={displayMode}
+              onchange={(e) => p.act(() => tracks.setMode(e.currentTarget.value))}>
+              <option value="original">{sourceName}</option>
+              {#if twoLanguages}
+                <option value="translation">{targetName}</option>
+                <option value="both">{languagePair}</option>
+              {/if}
             </select>
           </SelectField>
         </label>
+        {#if twoLanguages && displayMode === 'both'}
+          {@const first = p.settings.bilingualOrder === 'translation-first' ? targetName : sourceName}
+          <label class="track-field">
+            <span>{p.t('order')}</span>
+            <SelectField displayLabel={first + ' · ' + p.t('onTop')}>
+              <select aria-label={p.t('order')} value={p.settings.bilingualOrder}
+                onchange={(e) => p.act(() => p.update({ bilingualOrder: e.currentTarget.value as 'translation-first' | 'original-first' }))}>
+                <option value="translation-first">{targetName} · {p.t('onTop')}</option>
+                <option value="original-first">{sourceName} · {p.t('onTop')}</option>
+              </select>
+            </SelectField>
+          </label>
+        {/if}
       {/if}
-      <button class="models-action" onclick={() => (p.dialog = 'setup')}>
-        <Icon name="download" size={14} />{p.t('models')}
-      </button>
     </div>
-  </Disclosure>
-{/if}
-<Disclosure label={p.t('subtitleAppearance')}>
-  <div class="expanded-tools">
+  </section>
+  <section class="setting-card">
+    <h3><Icon name="type" size={17} />{p.t('subtitleAppearance')}</h3>
     <SubtitleAppearance />
-    <div class="delay-setting">
-      <label for="track-delay-seconds">{p.t('subtitleDelay')}</label>
-      <div class="delay-stepper">
-        <button type="button" aria-label={p.t('earlier')} title={p.t('earlier')}
-          onclick={() => delay((tracks.delayMs - 100) / 1000)}>−</button>
-        <input id="track-delay-seconds" type="number" step="0.1" value={tracks.delayMs / 1000}
-          onchange={(e) => delay(e.currentTarget.valueAsNumber)} />
-        <button type="button" aria-label={p.t('later')} title={p.t('later')}
-          onclick={() => delay((tracks.delayMs + 100) / 1000)}>+</button>
-      </div>
-    </div>
-  </div>
-</Disclosure>
+  </section>
+  <button class="models-action" onclick={() => (p.dialog = 'setup')}>
+    <Icon name="download" size={16} />{p.t('models')}<Icon name="right" size={16} />
+  </button>
+</div>

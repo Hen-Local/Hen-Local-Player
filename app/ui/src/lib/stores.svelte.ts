@@ -26,7 +26,7 @@ export const mockMode = !('__TAURI_INTERNALS__' in window)
 export const backend: Backend = mockMode ? new MockBackend() : new TauriBackend(() => player.strings)
 export const appUpdates = new AppUpdates(backend)
 type DeleteSubtitleRequest = { kind: 'delete-subtitles'; sessionId: string; audioTrackOrder: number }
-export type Dialog = 'settings' | 'setup' | 'url' | 'export' | 'open-media' | 'online-subtitles' | DeleteSubtitleRequest | null
+export type Dialog = 'recent' | 'settings' | 'setup' | 'url' | 'export' | 'open-media' | 'online-subtitles' | DeleteSubtitleRequest | null
 export const playbackSpeedPresets = [0.5, 0.75, 1, 1.25, 1.5, 2, 4]
 export const modes = ['original', 'translation', 'both', 'off'] as const
 export function cueAt(cues: Cue[], ms: number) {
@@ -35,6 +35,9 @@ export function cueAt(cues: Cue[], ms: number) {
 }
 function compareCues(a: Cue, b: Cue) {
   return a.startMs - b.startMs || a.id.localeCompare(b.id)
+}
+function percent(value: number, whole: number) {
+  return whole ? Math.min(100, Math.round(100 * value / whole)) : 0
 }
 class PlayerState {
   settings = $state<Settings>(defaults())
@@ -54,6 +57,8 @@ class PlayerState {
       (this.status?.stage === 'idle' && this.status.vadComplete &&
         this.status.uttDone + this.status.uttNoSpeech === this.status.uttTotal &&
         !this.status.trPendingSpans.length && !this.status.translationFailed)))
+  transcribing = $derived(this.transcriptionRequested && !this.missingSubtitleComponents.length &&
+    (this.status?.stage === 'processing' || ((this.status?.stage ?? 'idle') === 'idle' && !this.subtitleError)))
   language = $state<LanguageEvent | null>(null)
   cues = $state.raw<Cue[]>([])
   canDeleteSubtitles = $derived(this.canRegenerate || (!!this.media?.audioTracks.length &&
@@ -71,6 +76,10 @@ class PlayerState {
   playing = $state(false)
   volume = $state(0.85)
   rate = $state(1)
+  rotation = $state(0)
+  quarterTurn = $derived(this.rotation === 90 || this.rotation === 270)
+  audioOnly = $state(false)
+  audioDelayMs = $state(0)
   fullscreen = $state(false)
   private requestedFullscreen: boolean | null = null
   private fullscreenRevision = 0
@@ -108,11 +117,27 @@ class PlayerState {
         ? 1
         : 0,
   )
+  // The transport and the sidebar report the slowest required stage together.
+  subtitleProgress = $derived.by(() => {
+    const status = this.startingTranscription && this.status?.stage === 'complete' ? null : this.status
+    const audio = status?.vadComplete ? 100 : percent(status?.extractedUntilMs ?? 0, this.duration)
+    const transcribed = Math.round(this.progress * 100)
+    const translated = status && (status.trPendingSpans.length || status.translationFailed)
+      ? Math.min(99, percent(status.translatedCount + status.uttNoSpeech, status.uttTotal)) : transcribed
+    const translate = this.settings.targetLanguage !== 'none'
+    const progress = status?.uttTotal ? Math.min(audio, transcribed, translate ? translated : 100) : undefined
+    return { status, audio, transcribed, translated, translate, progress }
+  })
   private timer = 0
   private cleanups: (() => void)[] = []
   private disposed = false
   private queued: { sessionId: string; action: () => Promise<void> } | null = null
   t = (key: keyof typeof en) => this.strings[key]
+  transcriptionUnavailable = $derived(
+    mockMode && this.currentPath.startsWith('browser:')
+      ? this.t('transcribeDesktop')
+      : !this.media?.audioTracks.length ? this.t('noAudioTrack') : '',
+  )
   message(e: unknown) {
     const text = e instanceof Error ? e.message : String(e)
     this.error = Object.hasOwn(this.strings, text) ? this.t(text as keyof Messages) : text
@@ -345,16 +370,9 @@ class PlayerState {
     })
   }
   async chooseFolder() {
-    await this.act(async () => this.openPaths(await backend.openFolder(), false))
-  }
-  async addToQueue() {
     await this.act(async () => {
-      const paths = await backend.openFiles()
-      if (!this.media) return this.openPaths(paths, false)
-      const additions = this.queueItems(paths).filter((item) => !this.queue.some((q) => q.path === item.path))
-      if (additions.length) {
-        this.setQueue([...this.originalQueue, ...additions], '')
-      }
+      const source = await backend.openFolder()
+      if (source) await this.openPaths(source.files, false, source.folder)
     })
   }
   async openQueueIndex(index: number) {
@@ -374,10 +392,10 @@ class PlayerState {
       await this.fileOperation(async () => {
         this.remember(true)
         await backend.call('open_media', { path: replacement.path })
-        this.setQueue(this.originalQueue.filter((entry) => entry.path !== item.path), '')
+        this.setQueue(this.originalQueue.filter((entry) => entry.path !== item.path), this.queueFolder)
       })
     } else {
-      this.setQueue(this.originalQueue.filter((entry) => entry.path !== item.path), '')
+      this.setQueue(this.originalQueue.filter((entry) => entry.path !== item.path), this.queueFolder)
     }
   }
   next() {
@@ -534,7 +552,8 @@ class PlayerState {
   syncVideoWindowAspect(element: HTMLVideoElement, force = false) {
     const sessionId = element.dataset.session
     if (mockMode || !sessionId || !this.own(sessionId) || element.readyState < 1) return
-    const width = element.videoWidth, height = element.videoHeight
+    const width = this.quarterTurn ? element.videoHeight : element.videoWidth
+    const height = this.quarterTurn ? element.videoWidth : element.videoHeight
     const previous = this.windowSizeRequest
     if (!force && previous?.sessionId === sessionId && previous.width === width && previous.height === height) return
     const size = { sessionId, width, height }
@@ -603,6 +622,11 @@ class PlayerState {
         if (path && !this.queue.some((item) => item.path === path)) {
           this.setQueue([...this.originalQueue, { path, title: e.title }], '')
         }
+        if (this.currentPath !== path || !path) {
+          this.rotation = 0
+          this.audioDelayMs = 0
+        }
+        this.audioOnly = false
         this.currentPath = path || ''
         this.playing = false
         this.media = e

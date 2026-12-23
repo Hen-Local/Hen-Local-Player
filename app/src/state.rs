@@ -25,6 +25,9 @@ fn migrate_settings(mut settings: Settings) -> Settings {
     if !supports_interface_language(&settings.ui_language) {
         settings.ui_language = "system".into();
     }
+    if matches!(settings.accent_theme.as_str(), "ocean-blue" | "indigo-blue") {
+        settings.accent_theme = "neon-blue".into();
+    }
     settings
 }
 
@@ -252,6 +255,24 @@ impl Desktop {
 mod tests {
     use super::{migrate_settings, validate, INTERFACE_LANGUAGES};
     use hlp_core::settings::Settings;
+
+    #[test]
+    fn preview_blues_migrate_without_changing_other_preferences() {
+        for theme in ["ocean-blue", "indigo-blue"] {
+            let settings = Settings {
+                accent_theme: theme.into(),
+                ui_language: "zh".into(),
+                subtitle_scale: 1.4,
+                ..Settings::default()
+            };
+            assert!(validate(&settings).is_err());
+            let migrated = migrate_settings(settings);
+            assert!(validate(&migrated).is_ok());
+            assert_eq!(migrated.accent_theme, "neon-blue");
+            assert_eq!(migrated.ui_language, "zh");
+            assert_eq!(migrated.subtitle_scale, 1.4);
+        }
+    }
 
     #[test]
     fn interface_languages_are_independent_of_subtitle_languages() {

@@ -17,7 +17,7 @@ export function enableWindowDragging(shell: HTMLElement, canDrag: () => boolean,
       '[data-tauri-drag-region], [role="menu"], dialog, [draggable="true"]',
     )) return
     // Sidebar text may be selected; blank space and the panel heading may move the window.
-    if (target.closest('.inspector') && !target.closest('.panel-title')) {
+    if (target.closest('.inspector') && !target.closest('.inspector-nav')) {
       if (Array.from(target.childNodes).some(node => node.nodeType === Node.TEXT_NODE && node.textContent?.trim())) return
     }
     // The transcript scrollbars own their mouse drags, including in the audio canvas.

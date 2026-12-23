@@ -9,9 +9,8 @@
   function measure(row: HTMLElement, index: number) {
     function update() {
       const css = getComputedStyle(row)
-      // Leave room for the label padding (.1em on either side), text stroke
-      // and fractional WebKit layout rounding.
-      const width = row.clientWidth - parseFloat(css.fontSize) * .32 - 2
+      // Reserve the video label padding and fractional WebKit layout rounding.
+      const width = row.clientWidth - (audio ? 0 : parseFloat(css.fontSize) * .2) - 2
       const font = css.fontWeight + ' ' + css.fontSize + ' ' + css.fontFamily
       const spacing = css.letterSpacing === 'normal' ? '0px' : css.letterSpacing
       const old = metrics[index]

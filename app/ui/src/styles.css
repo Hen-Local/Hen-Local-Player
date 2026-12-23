@@ -18,26 +18,36 @@
   --muted: #636970;
   --sub: #51565d;
   /* Brand artwork, text on glass and non-text indicators have distinct roles. */
-  --accent: #51f91b;
-  --glass-accent: var(--accent);
-  --indicator-accent: var(--accent);
+  --accent: #0003fe;
+  --indicator-accent: #3454ff;
+  --glass-accent: color-mix(in srgb, var(--indicator-accent) 52%, white);
   /* Give narrow strokes a dark backing over bright areas of the video. */
   --indicator-shadow: drop-shadow(0 0 .7px #080b10) drop-shadow(0 .5px .5px #080b10);
   --indicator-edge: rgb(8 11 16 / 76%);
-  --accent-on-solid: #101112;
-  --accent-soft: #ecffe6;
-  --accent-text: #176d09;
+  --accent-on-solid: white;
+  --accent-soft: color-mix(in srgb, var(--indicator-accent) 10%, white);
+  --accent-text: color-mix(in srgb, var(--indicator-accent) 75%, black);
   --glass-focus: #f5f6f9;
   --mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
 }
-:root[data-accent-theme="neon-blue"] { --accent: #0003fe; --glass-accent: #95d0ff; --indicator-accent: var(--glass-accent); --accent-on-solid: white; --accent-soft: #e9eaff; --accent-text: #005ba8; }
+:root[data-accent-theme="neon-blue"] { --on-indicator: white; }
+@media (forced-colors: none) {
+  :root[data-accent-theme="neon-blue"] .float-bar button:is(.panel-toggle[aria-expanded="true"], .generate-trigger.active) svg {
+    color: white;
+    background: var(--indicator-accent);
+    border-radius: 4px;
+    box-shadow: 0 0 0 3px var(--indicator-accent);
+    filter: none;
+  }
+}
+:root[data-accent-theme="neon-green"] { --accent: #51f91b; --glass-accent: var(--accent); --indicator-accent: var(--accent); --accent-on-solid: #101112; --accent-soft: #ecffe6; --accent-text: #176d09; }
 :root[data-accent-theme="neon-orange"] { --accent: #ff5705; --glass-accent: #ffbc96; --indicator-accent: var(--accent); --accent-on-solid: #101112; --accent-soft: #fff0e9; --accent-text: #9c3500; }
 :root[data-accent-theme="neon-pink"] { --accent: #ff0073; --glass-accent: #ffb7d4; --indicator-accent: var(--accent); --accent-on-solid: #101112; --accent-soft: #ffe8f2; --accent-text: #a8004c; }
 :root[data-accent-theme="system"] {
-  --accent: var(--system-accent, #51f91b);
+  --accent: var(--system-accent, #0003fe);
   --glass-accent: var(--system-glass-accent, var(--accent));
   --indicator-accent: var(--system-indicator-accent, var(--accent));
-  --accent-on-solid: var(--system-on-solid, #101112);
+  --accent-on-solid: var(--system-on-solid, white);
   --accent-soft: color-mix(in srgb, var(--accent) 12%, white);
   --accent-text: color-mix(in srgb, var(--accent) 50%, black);
 }
@@ -155,27 +165,22 @@ small {
   flex: none;
   min-height: 0;
 }
-.shelf-heading,
-.panel-title {
+.shelf-heading {
   min-width: 0;
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-}
-.shelf-heading {
   min-height: 52px;
   border-bottom: 1px solid var(--hairline);
 }
 .shelf-heading h2,
-.panel-title h2,
 .dialog-heading h2 {
   margin: 0;
   font-weight: 710;
   letter-spacing: -0.035em;
 }
-.shelf-heading h2,
-.panel-title h2 {
+.shelf-heading h2 {
   font-size: 16px;
 }
 button.link-action {
@@ -301,8 +306,6 @@ time, kbd {
   font-size: var(--main-size);
   font-weight: 600;
   line-height: 1.28;
-  paint-order: stroke fill;
-  -webkit-text-stroke: 0.11em #151515;
   color: white;
 }
 .subtitle-overlay .caption-row { min-block-size: 1.28em; }
@@ -351,11 +354,6 @@ button.stage-chip:hover:not(:disabled) {
   min-height: 0;
   background: white;
 }
-.panel-title {
-  flex: none;
-  min-height: 52px;
-  padding: 0 14px 0 18px;
-}
 .side-panel {
   display: flex;
   flex-direction: column;
@@ -388,6 +386,7 @@ button.stage-chip:hover:not(:disabled) {
   color: var(--sub);
 }
 .in-drawer .recent-list {
+  padding: var(--panel-gap) var(--inspector-inset);
   display: flex;
   flex-direction: column;
 }
@@ -418,22 +417,18 @@ button.stage-chip:hover:not(:disabled) {
   gap: 6px;
   border-radius: var(--list-radius);
   padding-inline-end: 3px;
-  margin: 2px 6px;
+  margin: 2px var(--inspector-inset);
 }
 .queue-file {
   min-width: 0;
   flex: 1;
   justify-content: flex-start;
-  padding: 14px 7px;
+  padding: 8px;
+  gap: 10px;
   border: none;
   text-align: start;
   background: transparent;
-  font-size: 12px;
-}
-.queue-file span:last-child {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  font-size: var(--panel-text);
 }
 .coverage-summary {
   padding: 13px 16px;
@@ -1070,8 +1065,7 @@ button.history-toggle:hover:not(:disabled) { background: rgb(255 255 255 / 9%); 
 @property --playlist-reveal { syntax: '<number>'; inherits: true; initial-value: 0; }
 @property --subtitles-reveal { syntax: '<number>'; inherits: true; initial-value: 0; }
 .app {
-  --playlist-width: clamp(192px, 25vw, 280px);
-  --settings-width: clamp(250px, 33vw, 332px);
+  --inspector-width: clamp(288px, 33vw, 332px);
   --stage-header: 42px;
   --stage-footer-gap: var(--bar-clearance);
   --drawer-slide-ms: 180;
@@ -1085,10 +1079,10 @@ button.history-toggle:hover:not(:disabled) { background: rgb(255 255 255 / 9%); 
 .app.right-open { --subtitles-reveal: 1; }
 .app.watching .left-inspector { transform: translateX(calc((var(--playlist-reveal) - 1) * 100%)); }
 .app.watching .right-inspector { transform: translateX(calc((1 - var(--subtitles-reveal)) * 100%)); }
-/* The exposed controls sample the movie directly. Rectangular clipping avoids
-   the extra backdrop root a clip-path or mask would create around the glass. */
-.app.watching:has(.inspector) .floating-slot {
-  clip: rect(-100vh, calc(100vw - var(--settings-width) * var(--subtitles-reveal)), 100vh, calc(var(--playlist-width) * var(--playlist-reveal)));
+/* Keep controls and lyrics from showing through the glass. Rectangular
+   clipping preserves the backdrop sampled by the exposed controls. */
+.app.watching:has(.inspector) :is(.floating-slot, .audio-canvas) {
+  clip: rect(-100vh, calc(100vw - var(--inspector-width) * var(--subtitles-reveal)), 100vh, calc(var(--inspector-width) * var(--playlist-reveal)));
 }
 @media (prefers-reduced-motion: reduce) {
   .app { --drawer-slide-ms: 0; }
@@ -1104,18 +1098,18 @@ button.history-toggle:hover:not(:disabled) { background: rgb(255 255 255 / 9%); 
 .app .movie-viewport { width: auto; height: auto; }
 .app .inspector {
   position: absolute;
+  width: var(--inspector-width);
   z-index: 4;
   top: 0;
   bottom: 0;
   max-width: calc(100% - 22px);
 }
-.app .left-inspector { width: var(--playlist-width); left: 0; border-radius: 0; }
-.app .right-inspector { width: var(--settings-width); right: 0; border-radius: 0; }
+.app .left-inspector { left: 0; }
+.app .right-inspector { right: 0; }
 .native-mac .app:not(.watching):not(.fullscreen) .left-inspector { padding-top: 36px; }
 .app.watching .inspector { top: var(--stage-header); z-index: 7; }
 .app.compact-player.watching {
-  --playlist-width: min(clamp(245px, 49vw, 300px), calc(100vw - 58px));
-  --settings-width: min(clamp(260px, 49vw, 332px), calc(100vw - 58px));
+  --inspector-width: min(clamp(288px, 49vw, 332px), calc(100vw - 32px));
 }
 .app .panel-dismiss-surface,
 .app .panel-dismiss-surface:hover:not(:disabled) {
@@ -1128,9 +1122,6 @@ button.history-toggle:hover:not(:disabled) { background: rgb(255 255 255 / 9%); 
   background: transparent;
   box-shadow: none;
   cursor: default;
-}
-@media (max-height: 400px) {
-  .app.watching .inspector .panel-title { min-height: 30px; padding-block: 2px; }
 }
 @media (max-width: 530px) {
   .idle-stage { --welcome-top: max(48px, 13dvh); }

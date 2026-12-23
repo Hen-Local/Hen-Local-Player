@@ -11,7 +11,8 @@
   import InterfaceLanguage from './lib/InterfaceLanguage.svelte'
   import Icon from './lib/Icon.svelte'
   import Player from './lib/Player.svelte'
-  import PlayerSettings from './lib/PlayerSettings.svelte'
+  import PlayerSettings, { type InspectorTab } from './lib/PlayerSettings.svelte'
+  import QuickSubtitles from './lib/QuickSubtitles.svelte'
   import { finishPanelSlide } from './lib/panel-transition'
   import RecentList from './lib/RecentList.svelte'
   import WelcomeHistory from './lib/WelcomeHistory.svelte'
@@ -25,13 +26,14 @@
   import './styles.css'
   import './lib/player-panels.css'
 
-  type LeftPanel = 'library' | 'playlist'
-  type Panel = LeftPanel | 'subtitles' | 'transcript'
+  type Panel = 'library' | 'playlist' | 'subtitles' | 'transcript'
   type Side = 'left' | 'right'
   async function deleteSubtitles() {
     if (await p.deleteGeneratedSubtitles()) {
       await tick()
-      document.querySelector<HTMLElement>('#player-settings .subtitle-workspace')?.focus({ preventScroll: true })
+      const target = shell.querySelector<HTMLElement>('#player-settings .generate-subtitles:enabled')
+        ?? shell.querySelector<HTMLElement>('#player-settings .subtitle-workspace')
+      target?.focus({ preventScroll: true })
     }
   }
   function preferredLanguages() {
@@ -52,15 +54,16 @@
   let initialized = $state(false)
   let shell: HTMLElement
   let welcomeHistory = $state<ReturnType<typeof WelcomeHistory>>()
-  let leftPanel = $state<LeftPanel | null>(null)
+  let rightTab = $state<InspectorTab>('subtitleSettings')
+  let playlistOpen = $state(false)
   let subtitleOverride = $state<boolean | null>(null)
   let subtitlesOpen = $derived(!!p.media && (subtitleOverride ?? p.settings.showTranscriptPanel))
   const compactPlayer = new MediaQuery('(max-width: 890px), (max-height: 405px)')
-  let panelOpen = $derived(!!leftPanel || subtitlesOpen)
+  let panelOpen = $derived(playlistOpen || subtitlesOpen)
   let preferenceWrite = Promise.resolve()
   let preferenceRevision = 0
   let lastSide = $state<Side>('right')
-  let dismissSide: Side = $derived(leftPanel && (!subtitlesOpen || lastSide === 'left') ? 'left' : 'right')
+  let dismissSide: Side = $derived(playlistOpen && (!subtitlesOpen || lastSide === 'left') ? 'left' : 'right')
   let wasPlayingFile = false
 
   function placeOverlays() {
@@ -79,36 +82,38 @@
     })
   }
   function showPanel(id: Panel, toggle = false) {
-    if (!p.media) {
-      if (id === 'library') void welcomeHistory?.showAll()
+    if (id === 'library') {
+      if (p.media) p.dialog = 'recent'
+      else void welcomeHistory?.showAll()
       return
     }
-    const left = id === 'playlist' || id === 'library'
+    if (!p.media) return
+    const left = id === 'playlist'
     const side = left ? 'left' : 'right'
-    if (toggle && (left ? leftPanel === id : subtitlesOpen)) {
+    if (toggle && (left ? playlistOpen : subtitlesOpen && (id !== 'transcript' || rightTab === 'subtitleList'))) {
       closePanel(side)
       return
     }
     lastSide = side
     if (left) {
       if (compactPlayer.current && subtitlesOpen) setSubtitlesOpen(false)
-      leftPanel = id
+      playlistOpen = true
     } else {
-      if (compactPlayer.current) leftPanel = null
+      if (compactPlayer.current) playlistOpen = false
+      rightTab = id === 'transcript' ? 'subtitleList' : 'subtitleSettings'
       setSubtitlesOpen(true)
     }
     void tick().then(() => {
-      const selector = id === 'transcript'
-        ? '.right-inspector .subtitle-workspace'
-        : '.' + side + '-inspector .panel-close'
+      const selector = id === 'transcript' ? '.right-inspector .cue-list'
+        : left ? '.left-inspector .panel-close' : '.right-inspector .glass-tabs [aria-selected=true]'
       const target = shell.querySelector<HTMLElement>(selector)
-        ?? shell.querySelector<HTMLElement>('.' + side + '-inspector .panel-close')
+        ?? shell.querySelector<HTMLElement>('.right-inspector .subtitle-options')
       target?.focus({ preventScroll: true })
     })
   }
   $effect(() => {
-    if (compactPlayer.current && leftPanel && subtitlesOpen) {
-      if (lastSide === 'right') leftPanel = null
+    if (compactPlayer.current && playlistOpen && subtitlesOpen) {
+      if (lastSide === 'right') playlistOpen = false
       else setSubtitlesOpen(false)
     }
   })
@@ -118,24 +123,24 @@
   }
   function dismissPanels() {
     const restore = dismissSide
-    leftPanel = null
+    playlistOpen = false
     if (subtitlesOpen) setSubtitlesOpen(false)
     focusPanelButton(restore)
   }
   function trackPanelInteraction(event: PointerEvent) {
-    if (!leftPanel || !subtitlesOpen) return
+    if (!playlistOpen || !subtitlesOpen) return
     const panel = event.target instanceof Element ? event.target.closest('.inspector') : null
     if (panel) lastSide = panel.classList.contains('left-inspector') ? 'left' : 'right'
   }
   function closePanel(side: Side) {
-    if (side === 'left') leftPanel = null
+    if (side === 'left') playlistOpen = false
     else setSubtitlesOpen(false)
     focusPanelButton(side)
     lastSide = side === 'left' ? 'right' : 'left'
   }
   function key(e: KeyboardEvent) {
     if (e.defaultPrevented || e.isComposing || p.dialog) return
-    if (e.key === 'Escape' && (leftPanel || subtitlesOpen)) {
+    if (e.key === 'Escape' && (playlistOpen || subtitlesOpen)) {
       e.preventDefault()
       closePanel(dismissSide)
       return
@@ -290,7 +295,7 @@
     document.title = p.media ? p.media.title + ' · ' + p.t('app') : p.t('app')
     if (!!p.media !== wasPlayingFile) {
       wasPlayingFile = !!p.media
-      if (!p.media) leftPanel = null
+      if (!p.media) playlistOpen = false
     }
   })
 </script>
@@ -298,15 +303,16 @@
 <svelte:window onpointerdowncapture={trackPanelInteraction} onkeydown={key} onlanguagechange={() => systemLanguages = preferredLanguages()} />
 <main bind:this={shell} class="app" class:desktop={!mockMode} class:watching={!!p.media}
   class:fullscreen={p.fullscreen} class:compact-player={compactPlayer.current}
-  class:panel-open={panelOpen} class:left-open={!!leftPanel} class:right-open={subtitlesOpen}>
+  class:panel-open={panelOpen} class:left-open={playlistOpen} class:right-open={subtitlesOpen}>
   {#if p.media}
     <Player {panelOpen}>
+      <QuickSubtitles ondetails={() => showPanel('subtitles')} />
       <button class="float-button panel-toggle playlist-trigger" title={p.t('playlist')} aria-label={p.t('playlist')}
-        aria-expanded={leftPanel === 'playlist'} aria-controls={leftPanel === 'playlist' ? 'playlist-sidebar' : undefined}
-        onclick={() => showPanel('playlist', true)}><Icon name="sidebar" size={15} /><span>{p.t('playlist')}</span></button>
-      <button class="float-button panel-toggle settings-trigger" title={p.t('subtitles')} aria-label={p.t('subtitles')}
+        aria-expanded={playlistOpen} aria-controls={playlistOpen ? 'playlist-sidebar' : undefined}
+        onclick={() => showPanel('playlist', true)}><Icon name="sidebar" size={19} /></button>
+      <button class="float-button panel-toggle settings-trigger" title={p.t('playerSettings')} aria-label={p.t('playerSettings')}
         aria-expanded={subtitlesOpen} aria-controls={subtitlesOpen ? 'player-settings' : undefined}
-        onclick={() => showPanel('subtitles', true)}><Icon name="cc" size={15} /><span>{p.t('subtitles')}</span></button>
+        onclick={() => showPanel('subtitles', true)}><Icon name="gear" size={20} /></button>
     </Player>
   {:else}
     <section class="idle-stage" aria-label={p.t('player')}>
@@ -347,15 +353,15 @@
     {/if}
   </header>
 
-  {#if leftPanel}
-    <aside id="playlist-sidebar" class="inspector left-inspector" out:finishPanelSlide onfocusin={() => (lastSide = 'left')} aria-label={p.t(leftPanel === 'library' ? 'recent' : 'playlist')}>
-      <div class="panel-title">
-        <h2>{p.t(leftPanel === 'library' ? 'recent' : 'playlist')}</h2>
-        <button class="icon panel-close" title={p.t('close')} aria-label={p.t('close')}
-          onclick={() => closePanel('left')}><Icon name="close" size={16}/></button>
-      </div>
-      {#if leftPanel === 'playlist'}<PlaylistPanel onselect={() => { if (compactPlayer.current) closePanel('left') }} />
-      {:else}<RecentList onselect={() => closePanel('left')} />{/if}
+  {#if playlistOpen}
+    <aside id="playlist-sidebar" class="inspector left-inspector" out:finishPanelSlide
+      onfocusin={() => (lastSide = 'left')} aria-labelledby="playlist-title">
+      <header class="inspector-nav">
+        <h2 id="playlist-title">{p.t('playlist')}</h2>
+        <button class="panel-close" title={p.t('close')} aria-label={p.t('close')}
+          onclick={() => closePanel('left')}><Icon name="right" size={20} /></button>
+      </header>
+      <PlaylistPanel onselect={() => { if (compactPlayer.current) closePanel('left') }} />
     </aside>
   {/if}
   {#if p.media}
@@ -363,7 +369,7 @@
       <button class="panel-dismiss-surface" data-drag-surface tabindex="-1" aria-label={p.t('close')}
         onclick={dismissPanels}></button>
     {/if}
-    <PlayerSettings open={subtitlesOpen} onfocus={() => (lastSide = 'right')}
+    <PlayerSettings open={subtitlesOpen} bind:tab={rightTab} onfocus={() => (lastSide = 'right')}
       onclose={() => closePanel('right')} />
   {/if}
 
@@ -389,6 +395,10 @@
         <button onclick={() => { p.dialog = null; void p.chooseFolder() }}>{p.t('openFolder')}</button>
       </div>
     </Dialog>
+  {:else if p.dialog === 'recent'}
+    <Dialog title={p.t('recent')} icon="clock">
+      <RecentList onselect={() => p.dialog = null} />
+    </Dialog>
   {:else if p.dialog === 'url'}<OpenUrlDialog
     />{:else if p.dialog === 'settings'}<SettingsDialog systemAccentAvailable={mac} />
   {:else if p.dialog === 'online-subtitles'}<OnlineSubtitleDialog />
@@ -408,7 +418,7 @@
 
 <style>
   .confirm-subtitle-deletion { color: #ffb0aa; }
-  .desktop :global(:is(.idle-stage, .video-stage, .panel-title)) {
+  .desktop :global(:is(.idle-stage, .video-stage, .inspector-nav)) {
     -webkit-user-select: none;
     user-select: none;
   }

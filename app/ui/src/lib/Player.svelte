@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, untrack, type Snippet } from 'svelte'
   import { backend, mockMode, player as p } from './stores.svelte'
+  import { offsetAudio } from './audio-sync'
   import AudioLyrics from './AudioLyrics.svelte'
   import SubtitleOverlay from './SubtitleOverlay.svelte'
   import Controls from './Controls.svelte'
@@ -20,8 +21,7 @@
     controlsHeld = $state(false),
     controlsPressed = $state(false),
     pipActive = $state(false),
-    pipAvailable = $state(false),
-    audioOnly = $state(false)
+    pipAvailable = $state(false)
   let lastReport = 0,
     idleTimer = 0,
     clickTimer = 0,
@@ -33,7 +33,8 @@
   function measure() {
     if (!stage || !surface || !video) return
     const { clientWidth: w, clientHeight: h } = stage,
-      aspect = (video.videoWidth || 16) / (video.videoHeight || 9)
+      aspect = p.quarterTurn ? (video.videoHeight || 9) / (video.videoWidth || 16)
+        : (video.videoWidth || 16) / (video.videoHeight || 9)
     const width = Math.min(w, h * aspect), height = width / aspect
     const top = (h - height) / 2
     box = { width, height, left: (w - width) / 2, top }
@@ -41,7 +42,7 @@
   }
   function intrinsicSizeChanged(element: HTMLVideoElement) {
     if (element !== video || element.dataset.session !== p.media?.sessionId || element.readyState < 1) return
-    audioOnly = !element.videoWidth || !element.videoHeight
+    p.audioOnly = !element.videoWidth || !element.videoHeight
     measure()
     p.syncVideoWindowAspect(element)
   }
@@ -65,7 +66,7 @@
     const index = lastStartedCue(p.cues, now)
     const end = p.cues[index]?.endMs ?? Infinity
     const next = p.cues[index + 1]?.startMs ?? Infinity
-    const page = audioOnly ? audioPageEnd : videoPageEnd
+    const page = p.audioOnly ? audioPageEnd : videoPageEnd
     return Math.min((end > now ? Math.min(end, next) : next) + delay,
       page !== null && page > p.ms ? page : Infinity)
   })
@@ -184,7 +185,6 @@
     if (id) {
       buffered = []
       idle = false
-      audioOnly = false
     }
   })
   $effect(() => {
@@ -211,6 +211,23 @@
       for (const event of events) element.removeEventListener(event, update)
     }
   })
+  $effect(() => {
+    void p.quarterTurn
+    if (video && video.readyState >= 1) intrinsicSizeChanged(video)
+  })
+  const needsOffset = $derived(p.audioDelayMs !== 0)
+  let shifted = $state.raw<ReturnType<typeof offsetAudio>>()
+  $effect(() => {
+    if (!video || !url || !needsOffset || !p.media?.audioTracks.length) return
+    const output = offsetAudio(video, url, () => {
+      p.audioDelayMs = 0
+      p.toast(p.t('audioDelayFailed'))
+    })
+    shifted = output
+    return () => { output.dispose(); shifted = undefined }
+  })
+  $effect(() => { shifted?.setDelay(p.audioDelayMs) })
+
   let nativeCaptions: { video: HTMLVideoElement; track: TextTrack } | null = null
   $effect(() => {
     if (!video || !pipActive) {
@@ -328,7 +345,7 @@
   <div
     bind:this={stage}
     class="video-stage movie-viewport"
-    class:audio-only={audioOnly}
+    class:audio-only={p.audioOnly}
     class:controls-visible={controlsVisible}
     class:hide-cursor={!controlsVisible}
     role="presentation"
@@ -345,6 +362,8 @@
             bind:this={video}
             draggable={mockMode ? undefined : false}
             src={url}
+            class:turned={p.quarterTurn}
+            style:--rotation={p.rotation + 'deg'}
             data-session={p.media.sessionId}
             preload="auto"
             playsinline
@@ -368,7 +387,7 @@
           >
             <track kind="captions" />
           </video>
-          {#if audioOnly}<AudioLyrics onPageEnd={(ms) => audioPageEnd = ms} />{/if}
+          {#if p.audioOnly}<AudioLyrics onPageEnd={(ms) => audioPageEnd = ms} />{/if}
         {:else}<div class="stage-state">
             <Icon name="film" size={40} />
             <strong>{p.t('preparing')}</strong>
@@ -378,7 +397,7 @@
       {/key}
       <SubtitleOverlay
         {box}
-        {audioOnly}
+        audioOnly={p.audioOnly}
         onPageEnd={(ms) => videoPageEnd = ms}
         clearance={controlsVisible ? Math.max(0, controlsHeight + 12 - pictureBottomGap) : 0}
       />
@@ -412,6 +431,13 @@
 </div>
 
 <style>
+  .video-stage video { transform: rotate(var(--rotation)); }
+  .video-stage video.turned {
+    inset: 50% auto auto 50%;
+    width: 100dvh;
+    height: 100vw;
+    transform: translate(-50%, -50%) rotate(var(--rotation));
+  }
   .video-stage.hide-cursor {
     cursor: none;
   }

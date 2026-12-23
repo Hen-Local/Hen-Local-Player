@@ -2,6 +2,7 @@ import { defaultSubtitleLanguages } from './languages'
 import type { Settings } from './types'
 
 export const defaultSubtitleMode = 'translation'
+export const defaultAccentTheme = 'neon-blue'
 
 export const subtitleAppearanceDefaults = {
   subtitleScale: 1,
@@ -13,7 +14,7 @@ export function defaults(): Settings {
   return {
     autoDownloadUpdates: false,
     uiLanguage: 'system',
-    accentTheme: 'neon-green',
+    accentTheme: defaultAccentTheme,
     ...defaultSubtitleLanguages(navigator.languages.length ? navigator.languages : [navigator.language]),
     subtitleMode: defaultSubtitleMode,
     bilingualOrder: 'translation-first',

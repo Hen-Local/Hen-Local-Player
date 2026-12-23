@@ -9,33 +9,19 @@
 </script>
 
 <script lang="ts">
-  import { player as p, mockMode } from './stores.svelte'
+  import { tick } from 'svelte'
+  import SubtitleSettings from './SubtitleSettings.svelte'
+  import { player as p } from './stores.svelte'
   import Icon from './Icon.svelte'
   import SubtitleTracks from './SubtitleTracks.svelte'
-  import SubtitleSettings from './SubtitleSettings.svelte'
   import SubtitleProgress from './SubtitleProgress.svelte'
   import TranscriptPanel from './TranscriptPanel.svelte'
   import { subtitleTracks as tracks } from './subtitle-tracks.svelte'
   import { componentNames } from './component-names'
   import { size } from './format'
 
-  let viewport = $state<HTMLDivElement>()
-  let browsing = $state(false)
-
-  function scrollByKey(event: KeyboardEvent) {
-    if (!viewport || event.metaKey || event.ctrlKey || event.altKey ||
-      (event.target instanceof Element && event.target.closest('input, select, textarea'))) return
-    const page = viewport.clientHeight * .9
-    const distance: Record<string, number> = {
-      ArrowUp: -40, ArrowDown: 40, PageUp: -page, PageDown: page,
-      Home: -viewport.scrollHeight, End: viewport.scrollHeight,
-    }
-    if (!(event.key in distance)) return
-    event.preventDefault()
-    browsing = true
-    viewport.scrollTop += distance[event.key]
-  }
-
+  let { settings }: { settings: boolean } = $props()
+  let workspace: HTMLDivElement
   let off = $derived(
     tracks.selected === 'off' ||
       (tracks.selected === 'generated' && p.settings.subtitleMode === 'off'),
@@ -48,21 +34,10 @@
   )
   let stage = $derived(p.status?.stage ?? 'idle')
   let fileKey = $derived(p.media?.sourcePath || p.currentPath || p.media?.sessionId || '')
-  let browserFile = $derived(mockMode && p.currentPath.startsWith('browser:'))
-  let unavailable = $derived(
-    browserFile
-      ? p.t('transcribeDesktop')
-      : !p.media?.audioTracks.length
-        ? p.t('noAudioTrack')
-        : '',
-  )
+  let unavailable = $derived(p.transcriptionUnavailable)
   let installing = $derived(
     !!p.installingSubtitleComponent ||
       p.components.some((c) => c.state === 'downloading' || c.state === 'verifying'),
-  )
-  let working = $derived(
-    p.transcriptionRequested && !missing.length &&
-      (stage === 'processing' || (stage === 'idle' && !p.subtitleError)),
   )
   let hasLines = $derived(!!(generated ? p.cues.length : tracks.authored?.cues.length))
   let canCreate = $derived(
@@ -82,98 +57,125 @@
   )
   let showActions = $derived(off || canCreate || (generated && (missing.length > 0 || cached || retry)))
   let showProgress = $derived(generated && !missing.length &&
-    (p.startingTranscription || (stage !== 'complete' && (working || cached || stage === 'error' || stage === 'paused'))))
+    (p.startingTranscription || (stage !== 'complete' && (p.transcribing || cached || stage === 'error' || stage === 'paused'))))
+  const canManage = $derived(p.canDeleteSubtitles && tracks.selected === 'generated')
+
+  async function generate(regenerate = false) {
+    const request = p.startTranscription({ regenerate })
+    await tick()
+    workspace?.focus({ preventScroll: true })
+    await request
+  }
 </script>
 
-<div class="subtitle-workspace" tabindex="-1">
-  <!-- The one scrollable region is focusable so keyboard users can page through the inspector. -->
-  <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-  <div class="subtitle-options" role="region" aria-label={p.t('subtitles')} tabindex="0"
-    bind:this={viewport} onkeydown={scrollByKey}
-    onwheel={event => { if (event.deltaY) browsing = true }}
-    ontouchmove={() => browsing = true}
-    onpointerdown={() => browsing = true}
-    onfocusin={event => { if (event.target !== viewport) browsing = true }}>
-    <SubtitleTracks />
-    <SubtitleSettings />
-    {#if showActions || showProgress}
-      <div class="generation-footer">
-        {#if showActions}
-          <div class="generation-actions">
-            {#if off}<p>{p.t('subtitlesOff')}</p>{/if}
-            {#if canCreate}
-              <button
-                class="create-subtitles generate-subtitles"
-                disabled={!!unavailable || p.startingTranscription}
-                onclick={() => p.startTranscription()}
-              >
-                {#if !unavailable}
-                  {#key fileKey}
-                    <span class="reflection" aria-hidden="true" use:introduce={fileKey}></span>
-                  {/key}
-                {/if}
-                <Icon name="cc" size={16} /><span>{p.t('createSubtitles')}</span>
-              </button>
-              {#if unavailable}<p>{unavailable}</p>{/if}
-            {:else if generated}
-              {#if missing.length}
-                <strong>{p.t('neededComponents')}</strong>
-                {#each missing as id}
-                  {@const component = p.components.find((c) => c.id === id)}
-                  {@const state = component?.state}
-                  <div class="missing-component">
-                    <span
-                      >{componentNames[id] || id}{#if component}<small>{size(component.bytesTotal)}</small
-                        >{/if}</span
-                    >
-                    <button
-                      disabled={installing}
-                      aria-label={p.t('downloadOne') + ' · ' + (componentNames[id] || id)}
-                      onclick={() => p.installSubtitleComponent(id)}
-                      >{typeof state === 'object' ? p.t('retry') : p.t('download')}</button
-                    >
-                  </div>
-                  {#if state === 'downloading' || state === 'verifying'}
-                    <small role="status">{p.t(state)} · {size(component?.bytesDone ?? 0)}</small>
-                  {:else if typeof state === 'object'}<small class="form-error" role="alert"
-                      >{state.failed}</small
-                    >{/if}
-                {/each}
-                {#if translationOnly && p.settings.targetLanguage !== 'none'}
-                  <button
-                    disabled={installing || p.startingTranscription}
-                    onclick={() => p.startTranscription({ originalOnly: true })}>{p.t('originalOnly')}</button
+<div class="subtitle-workspace" bind:this={workspace} tabindex="-1">
+  {#if settings}
+    <div class="subtitle-settings">
+      <SubtitleSettings />
+    </div>
+  {:else}
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+    <div class="subtitle-options" role="region" aria-label={p.t('subtitles')} tabindex="0">
+      <SubtitleTracks />
+      {#if canCreate && !unavailable}
+        <div class="empty-captions">
+          <Icon name="captions" size={36} />
+          <span>{p.t('emptySubtitles')}</span>
+        </div>
+      {/if}
+      {#if !off && (hasLines || (generated && p.transcribing))}
+        {#key (p.media?.sessionId ?? '') + '/' + tracks.selected}
+          <TranscriptPanel />
+        {/key}
+      {/if}
+      {#if generated && stage === 'complete' && !hasLines}
+        <p class="empty-note" role="status">{p.t('noSpeech')}</p>
+      {/if}
+    </div>
+  {/if}
+  {#if showActions || showProgress || canManage}
+    <div class="subtitle-footer">
+      {#if showActions}
+        <div class="generation-actions">
+          {#if off}<p>{p.t('subtitlesOff')}</p>{/if}
+          {#if canCreate}
+            <button
+              class="create-subtitles generate-subtitles"
+              disabled={!!unavailable || p.startingTranscription}
+              onclick={() => generate()}
+            >
+              {#if !unavailable}
+                {#key fileKey}
+                  <span class="reflection" aria-hidden="true" use:introduce={fileKey}></span>
+                {/key}
+              {/if}
+              <Icon name="cc" size={16} /><span>{p.t('createSubtitles')}</span>
+            </button>
+            {#if unavailable}<p>{unavailable}</p>{/if}
+          {:else if generated}
+            {#if missing.length}
+              <strong>{p.t('neededComponents')}</strong>
+              {#each missing as id}
+                {@const component = p.components.find((c) => c.id === id)}
+                {@const state = component?.state}
+                <div class="missing-component">
+                  <span
+                    >{componentNames[id] || id}{#if component}<small>{size(component.bytesTotal)}</small
+                      >{/if}</span
                   >
-                {/if}
-              {:else if retry || cached}
-                {#if stage === 'partial'}
-                  <p role="status">{p.t('untranslatedLines')} · {p.status?.translationFailed}</p>
-                {/if}
-                <button class="create-subtitles" onclick={() => p.startTranscription()}
-                  >{p.t(
-                    stage === 'partial' ? 'retryTranslation' :
-                      cached || stage === 'paused' ? 'continueTranscription' : 'retryTranscription',
-                  )}</button
+                  <button
+                    disabled={installing}
+                    aria-label={p.t('downloadOne') + ' · ' + (componentNames[id] || id)}
+                    onclick={() => p.installSubtitleComponent(id)}
+                    >{typeof state === 'object' ? p.t('retry') : p.t('download')}</button
+                  >
+                </div>
+                {#if state === 'downloading' || state === 'verifying'}
+                  <small role="status">{p.t(state)} · {size(component?.bytesDone ?? 0)}</small>
+                {:else if typeof state === 'object'}<small class="form-error" role="alert"
+                    >{state.failed}</small
+                  >{/if}
+              {/each}
+              {#if translationOnly && p.settings.targetLanguage !== 'none'}
+                <button
+                  disabled={installing || p.startingTranscription}
+                  onclick={() => p.startTranscription({ originalOnly: true })}>{p.t('originalOnly')}</button
                 >
               {/if}
-              {#if p.subtitleError && stage !== 'processing'}<small class="form-error" role="alert">{p.subtitleError}</small>{/if}
+            {:else if retry || cached}
+              {#if stage === 'partial'}
+                <p role="status">{p.t('untranslatedLines')} · {p.status?.translationFailed}</p>
+              {/if}
+              <button class="create-subtitles" onclick={() => generate()}
+                >{p.t(
+                  stage === 'partial' ? 'retryTranslation' :
+                    cached || stage === 'paused' ? 'continueTranscription' : 'retryTranscription',
+                )}</button
+              >
             {/if}
-          </div>
-        {/if}
-        {#if showProgress}
-          <SubtitleProgress {cached} />
-        {/if}
-      </div>
-    {/if}
-    {#if !off && (hasLines || (generated && working))}
-      {#key (p.media?.sessionId ?? '') + '/' + tracks.selected}
-        <TranscriptPanel {viewport} bind:browsing />
-      {/key}
-    {/if}
-    {#if generated && stage === 'complete' && !hasLines}
-      <p class="empty-note" role="status">{p.t('noSpeech')}</p>
-    {/if}
-  </div>
+            {#if p.subtitleError && stage !== 'processing'}<small class="form-error" role="alert">{p.subtitleError}</small>{/if}
+          {/if}
+        </div>
+      {/if}
+      {#if showProgress}
+        <SubtitleProgress {cached} />
+      {/if}
+      {#if canManage}
+        <div class="regenerate-footer">
+          {#if p.canRegenerate}
+            <button class="regenerate-button" aria-label={p.t('regenerateSubtitles')} title={p.t('regenerateSubtitles')}
+              disabled={p.deletingSubtitles} onclick={() => generate(true)}>
+              <Icon name="refresh" size={15} />{p.t('regenerate')}
+            </button>
+          {/if}
+          <button class="delete-button" aria-label={p.t('deleteGeneratedSubtitles')} title={p.t('deleteGeneratedSubtitles')}
+            disabled={p.deletingSubtitles} aria-haspopup="dialog" onclick={() => p.confirmSubtitleDeletion()}>
+            <Icon name="trash" size={15} />{p.t('deleteAction')}
+          </button>
+        </div>
+      {/if}
+    </div>
+  {/if}
 </div>
 
 <style>
@@ -184,7 +186,7 @@
     min-height: 0;
     overflow: hidden;
   }
-  .subtitle-options {
+  .subtitle-settings, .subtitle-options {
     display: flex;
     flex: 1;
     flex-direction: column;
@@ -193,20 +195,41 @@
     overflow: hidden auto;
     overscroll-behavior: contain;
   }
-  .generation-footer {
+  .subtitle-footer {
     flex: none;
-    margin-top: auto;
+    max-height: 52%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: var(--panel-gap) var(--inspector-inset);
+    display: grid;
+    gap: var(--panel-gap);
   }
-  .subtitle-options .empty-note {
-    padding-inline: var(--inspector-inset);
+  .regenerate-footer {
+    display: flex;
+    gap: var(--panel-gap);
   }
+  .regenerate-footer button {
+    gap: 4px;
+    flex: 1;
+    padding: 5px 8px;
+    overflow-wrap: anywhere;
+  }
+  .empty-captions {
+    flex: 1;
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 9px;
+    color: var(--muted);
+    text-align: center;
+    padding: 20px 14px 6px;
+  }
+  .empty-captions :global(svg) { opacity: .68; }
   .generation-actions {
     display: grid;
     align-content: start;
-    gap: 9px;
+    gap: var(--panel-gap);
     flex-shrink: 0;
-    padding: 12px var(--inspector-inset);
-    font-size: 12px;
   }
   .generation-actions p {
     margin: 0;
@@ -215,7 +238,8 @@
   }
   .generation-actions .create-subtitles {
     width: 100%;
-    min-height: 34px;
+    min-height: var(--field-height);
+    padding-block: 5px;
     border: 0;
     color: var(--ink);
     background: var(--surface-selection);
@@ -224,7 +248,6 @@
     position: relative;
     isolation: isolate;
     overflow: hidden;
-    min-height: 37px;
   }
   .generation-actions .generate-subtitles:enabled {
     color: var(--accent-on-solid);

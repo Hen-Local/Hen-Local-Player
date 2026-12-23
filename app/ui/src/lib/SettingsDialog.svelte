@@ -11,6 +11,7 @@
   import InterfaceLanguage from './InterfaceLanguage.svelte'
   import { size } from './format'
   import type { Settings } from './types'
+  import { defaultAccentTheme } from './defaults'
   let { systemAccentAvailable }: { systemAccentAvailable: boolean } = $props()
   // A release without a creator handle has no funding link or external requests.
   const coffeeHandle = (import.meta.env.VITE_BUY_ME_A_COFFEE_USERNAME ?? '').trim()
@@ -84,7 +85,7 @@
       <label class="field-row">
         <span>{p.t('accentColor')}</span>
         <SelectField swatch="var(--accent)">
-          <select value={p.settings.accentTheme === 'system' && !systemAccentAvailable ? 'neon-green' : p.settings.accentTheme}
+          <select value={p.settings.accentTheme === 'system' && !systemAccentAvailable ? defaultAccentTheme : p.settings.accentTheme}
             onchange={(e) => set('accentTheme', e.currentTarget.value as Settings['accentTheme'])}>
             {#if systemAccentAvailable}<option value="system">{p.t('followSystemColor')}</option>{/if}
             {#each themes as theme}<option value={theme.id}>{p.t(theme.label)}</option>{/each}

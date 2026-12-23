@@ -77,8 +77,7 @@
 
 <div class="audio-canvas" aria-label={p.t('audioOnly')}
   style:--lyric-scale={p.settings.subtitleScale}
-  style:--reading-position={(51 - p.settings.subtitleBottomOffset * 55) + 'cqh'}
-  style:--lyric-background={p.settings.subtitleBackground}>
+  style:--reading-position={(43 - p.settings.subtitleBottomOffset * 50) + 'cqh'}>
   {#if !cues.length}
     <div class="audio-placeholder">
       <Icon name="audio" size={42} />
@@ -163,7 +162,7 @@
   button.lyric {
     position: absolute;
     inset-inline: 8%;
-    top: calc(var(--reading-position) + var(--row-offset));
+    top: calc(max(var(--reading-position), min(50cqh, 1.25em + 6cqh)) + var(--row-offset));
     width: 84%;
     display: flex;
     flex-direction: column;
@@ -172,27 +171,38 @@
     border: 0;
     border-radius: 8px;
     background: transparent;
-    color: inherit;
+    color: #fff;
     font: inherit;
     line-height: 1.2;
-    font-weight: 650;
+    font-weight: 700;
     letter-spacing: -.025em;
-    opacity: .43;
-    transform: translateY(-50%);
-    transition: opacity 220ms;
+    opacity: .52;
+    transform: translateY(-50%) scale(.91);
+    filter: blur(min(.032em, 1.2px));
+    transition: opacity 300ms, filter 320ms, transform 360ms cubic-bezier(.22,.68,.32,1);
   }
-  button.lyric.distant { opacity: .21; }
-  .browsing button.lyric { opacity: .75; }
-  button.lyric.resting { opacity: .68; }
-  button.lyric.current, button.lyric:hover { opacity: 1; }
-  button.lyric:hover { background: transparent; }
+  button.lyric.distant { opacity: .32; filter: blur(min(.055em, 2px)); }
+  button.lyric.resting { opacity: .68; filter: none; }
+  .browsing button.lyric, button.lyric:is(:hover, :focus-visible) {
+    background: transparent;
+    opacity: .78;
+    filter: none;
+  }
+  .lyrics button.lyric.current {
+    opacity: 1;
+    transform: translateY(-50%) scale(1);
+    filter: none;
+  }
+  /* Measure and paginate at the active weight. Animate only the inner text
+     so that changing lines never reflows the virtual list. */
   .lyric :global(.caption-row) { min-height: 1.2em; }
-  .lyric :global(.caption-row.secondary) { font-size: .74em; font-weight: 500; letter-spacing: 0; }
-  .current :global(.caption-row > span:not(:empty)) {
-    background: rgb(0 0 0 / var(--lyric-background));
-    border-radius: .12em;
+  .lyric :global(.caption-row.secondary) { font-size: .74em; font-weight: 600; letter-spacing: 0; }
+  .lyric :global(.caption-row > span) { font-weight: 500; transition: font-weight 300ms; }
+  .lyric.current :global(.caption-row > span) { font-weight: inherit; }
+  @media (prefers-contrast: more), (forced-colors: active) {
+    .lyrics button.lyric { filter: none; opacity: .8; }
   }
   @media (prefers-reduced-motion: reduce) {
-    button.lyric { transition: none; }
+    button.lyric, .lyric :global(.caption-row > span) { transition: none; }
   }
 </style>

@@ -40,7 +40,7 @@ impl Default for Settings {
         Self {
             ui_language: "system".into(),
             auto_download_updates: false,
-            accent_theme: "neon-green".into(),
+            accent_theme: "neon-blue".into(),
             target_language: target.into(),
             source_language: source.into(),
             subtitle_mode: "translation".into(),
@@ -74,7 +74,7 @@ mod tests {
     #[test]
     fn partial_preferences_get_defaults() {
         let s: Settings = serde_json::from_str(r#"{"subtitleScale":1.6}"#).unwrap();
-        assert_eq!(s.accent_theme, "neon-green");
+        assert_eq!(s.accent_theme, "neon-blue");
         assert_eq!(s.subtitle_scale, 1.6);
         assert_eq!(s.subtitle_bottom_offset, 0.05);
         assert_eq!(s.subtitle_background, 0.7);

@@ -1,24 +1,22 @@
 <script lang="ts">
-  import { onDestroy, tick, untrack } from 'svelte'
+  import { onDestroy, tick } from 'svelte'
   import { SvelteSet } from 'svelte/reactivity'
-  import Disclosure from './Disclosure.svelte'
   import { player as p, cueAt } from './stores.svelte'
   import Icon from './Icon.svelte'
   import { clock } from './format'
   import { generatedLines, subtitleTracks } from './subtitle-tracks.svelte'
-  import { visibleIndices } from './subtitle-tracks'
+  import { lastStartedCue, visibleIndices } from './subtitle-tracks'
 
-  let { viewport, browsing = $bindable(false) }: {
-    viewport: HTMLDivElement | undefined
-    browsing: boolean
-  } = $props()
-  let expanded = $state(false)
-  let list = $state<HTMLDivElement>()
+  let browsing = $state(false)
+  let viewport = $state<HTMLDivElement>()
   let authored = $derived(subtitleTracks.authored)
   let count = $derived(authored?.cues.length ?? p.cues.length)
-  let activeAuthored = $derived(expanded && authored ? visibleIndices(authored, p.ms) : [])
-  let activeRow = $derived(!expanded ? -1 : authored ? activeAuthored.at(-1) ?? -1
+  let activeAuthored = $derived(authored ? visibleIndices(authored, p.ms) : [])
+  let activeRow = $derived(authored ? activeAuthored.at(-1) ?? -1
     : cueAt(p.cues, p.ms - subtitleTracks.delayMs))
+  const followRow = $derived(activeRow >= 0 ? activeRow : Math.max(0, authored
+    ? lastStartedCue(authored.cues, p.ms)
+    : lastStartedCue(p.cues, p.ms - subtitleTracks.delayMs)))
   let pending = $derived(!authored && p.transcriptionRequested ? p.status?.asrPendingSpans ?? [] : [])
 
   // Unseen groups reserve space in the panel's own scroll flow. Once read,
@@ -29,12 +27,12 @@
   let observer: IntersectionObserver | undefined
   function observeGroup(node: HTMLDivElement, index: number) {
     observer ??= new IntersectionObserver(entries => {
-      if (!viewport || !list || !expanded) return
+      if (!viewport) return
       const atEnd = viewport.scrollTop > 0 && viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight <= 1
       const panel = viewport.getBoundingClientRect()
       const topRow = document.elementFromPoint(panel.left + panel.width / 2, panel.top + 1)
         ?.closest<HTMLElement>('[data-row], [data-group]')
-      const anchor = topRow && list.contains(topRow) ? topRow : null
+      const anchor = topRow && viewport.contains(topRow) ? topRow : null
       const anchorTop = anchor?.getBoundingClientRect().top
       for (const entry of entries) {
         const group = entry.target as HTMLDivElement
@@ -49,14 +47,14 @@
       // WebKit does not consistently anchor scrolling when a preceding group
       // grows. Keep the reader on the same line, including an explicit End.
       void tick().then(() => {
-        if (!viewport || !expanded) return
+        if (!viewport) return
         if (atEnd) viewport.scrollTop = viewport.scrollHeight
         else if (anchor?.isConnected && anchorTop !== undefined) {
           const delta = anchor.getBoundingClientRect().top - anchorTop
           if (Math.abs(delta) >= 1) viewport.scrollTop += delta
         }
       })
-    }, { root: viewport, rootMargin: '100% 0px' })
+    }, { root: node.parentElement, rootMargin: '100% 0px' })
     observer.observe(node)
     return { destroy() { observer?.unobserve(node); nearby.delete(index) } }
   }
@@ -72,8 +70,8 @@
   }
 
   function followCurrent() {
-    if (!expanded || !viewport || !list || browsing || activeRow < 0) return
-    const row = list.querySelector<HTMLElement>(`[data-row="${activeRow}"]`)
+    if (!viewport || browsing) return
+    const row = viewport.querySelector<HTMLElement>('[data-row="' + followRow + '"]')
     if (!row) return
     const panel = viewport.getBoundingClientRect(), current = row.getBoundingClientRect()
     if (current.top < panel.top || current.bottom > panel.bottom) {
@@ -82,38 +80,55 @@
     }
   }
 
+  function scrollByKey(event: KeyboardEvent) {
+    if (!viewport || event.metaKey || event.ctrlKey || event.altKey) return
+    const page = viewport.clientHeight * .9
+    const distance: Record<string, number> = {
+      ArrowUp: -40, ArrowDown: 40, PageUp: -page, PageDown: page,
+      Home: -viewport.scrollHeight, End: viewport.scrollHeight,
+    }
+    if (!(event.key in distance)) return
+    event.preventDefault()
+    browsing = true
+    viewport.scrollTop += distance[event.key]
+  }
+
   $effect(() => {
     void p.track
     void p.seekRevision
-    // A seek can resume following in the transcript. Leave the options
-    // under the reader's pointer if they have scrolled back to settings.
-    untrack(() => {
-      if (viewport && list && list.getBoundingClientRect().top <= viewport.getBoundingClientRect().top) {
-        browsing = false
-      }
-    })
+    browsing = false
   })
   $effect(() => {
-    if (!expanded || !list || activeRow < 0 || browsing) return
+    if (!viewport || browsing) return
+    void followRow
+    void count
     const frame = requestAnimationFrame(followCurrent)
     return () => cancelAnimationFrame(frame)
   })
 </script>
 
-<Disclosure label={p.t('subtitleList')} bind:expanded onrevealed={followCurrent}
-  ontoggle={open => { if (open) browsing = false }}>
-  {#snippet trailing()}
-    <span class="row-count" aria-label={count + ' ' + p.t('lines')}>{count}</span>
-  {/snippet}
-  {#if !authored && p.cues.length}
-    <div class="list-tools">
-      <button onclick={() => (p.dialog = 'export')}><Icon name="export" size={14} />{p.t('exportSubs')}</button>
-    </div>
+<div class="list-tools">
+  <span class="row-count">{count} {p.t('lines')}</span>
+  {#if browsing && count}
+    <button class="resume-follow" onclick={() => browsing = false} title={p.t('followCaption')}>
+      <Icon name="focus" size={15} />{p.t('followCaption')}
+    </button>
   {/if}
-  <div bind:this={list} role="region" aria-label={p.t('subtitleList')} class="cue-list">
+  {#if !authored && p.cues.length}
+    <button class="export-captions" onclick={() => (p.dialog = 'export')} title={p.t('exportSubs')}
+      aria-label={p.t('exportSubs')}><Icon name="export" size={14} /><span>{p.t('exportSubs')}</span></button>
+  {/if}
+</div>
+<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+<div bind:this={viewport} role="region" tabindex="0" aria-label={p.t('subtitleList')} class="cue-list"
+  onkeydown={scrollByKey}
+  onwheel={event => { if (event.deltaY) browsing = true }}
+  ontouchmove={() => browsing = true}
+  onpointerdown={(e) => { if (e.target === viewport) browsing = true }}
+  onfocusin={e => { if (e.target !== viewport && e.target instanceof HTMLElement && e.target.matches(':focus-visible')) browsing = true }}>
     {#each Array(Math.ceil(count / groupSize)) as _, group}
       {@const start = group * groupSize}
-      {@const visible = nearby.has(group) || (!browsing && activeRow >= start && activeRow < start + groupSize)}
+      {@const visible = nearby.has(group) || (!browsing && followRow >= start && followRow < start + groupSize)}
       <div data-group={group} use:observeGroup={group}
         style:height={visible ? undefined : (heights.get(group) ?? Math.min(count - start, groupSize) * 54) + 'px'}>
         {#if visible}
@@ -143,13 +158,20 @@
     {/each}
     {#if !count && !pending.length}<p class="empty-note">{p.t('waiting')}</p>{/if}
   </div>
-</Disclosure>
 
 <style>
   .row-count {
-    margin-inline-start: auto;
+    margin-inline-end: auto;
     color: var(--muted);
-    font-size: 12px;
     font-variant-numeric: tabular-nums;
   }
+  .cue-list {
+    flex: 1 0 108px;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    overflow-anchor: none;
+    border-radius: var(--panel-radius);
+  }
+  .list-tools:has(.resume-follow) .export-captions span { display: none; }
 </style>

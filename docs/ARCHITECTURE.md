@@ -4,6 +4,12 @@
 
 The local 0.2.1 [macOS design audit](MACOS_DESIGN_AUDIT.md) identifies the native-window, menu and caption-rendering boundaries involved in the proposed fixes. Apple’s Media Accessibility framework exposes the viewer’s caption preferences to a custom renderer. Apple describes a dedicated Mac Settings window that restores its last pane, and allows a permanently dark appearance for immersive media. These are design references for future work. [Caption preferences](https://developer.apple.com/documentation/mediaaccessibility/captions) · [Settings](https://developer.apple.com/design/human-interface-guidelines/settings) · [Dark Mode](https://developer.apple.com/design/human-interface-guidelines/dark-mode).
 
+Both inspectors share their glass material, header height, width and mirrored collapse buttons. The left side has a single Playlist heading. File → Recently Opened shows a separate dialog during playback and expands the history on the welcome screen. The right inspector uses three text tabs with a sliding glass selection indicator. The settings button opens Subtitle Settings, and the transcript shortcut opens Subtitle List. Both subtitle pages share the same bottom actions and generation status. The subtitle list has its own scroll viewport so browsing the transcript can suspend follow mode without moving the track controls.
+
+The desktop playlist probes local media with the bundled FFprobe. It uses video streams without the attached-picture flag for thumbnails. FFmpeg maps the first such stream with `0:V:0` and returns a JPEG up to 192 × 108. Local fixture tests cover MP4, MOV, AVI, MKV, WebM and audio-only M4A. A six-second deadline bounds each request. The WebView observes visible rows with 140 pixels of overscan, allows two in-flight jobs and caches up to 96 results in memory by queue entry. Leaving the viewport releases decoded images. The browser test backend uses the same interface with session-local file picker URLs.
+
+Electric Blue uses the solid brand blue (#0003FE) for primary actions and #3454FF for small indicators. Selected controls use white foregrounds, and small text on glass uses a lighter tint. The native and browser settings loaders map both retired trial blues to Electric Blue without resetting other preferences.
+
 ## Runtime
 
 Rust owns the canonical camelCase wire and disk types in `hlp-core`. The UI mirrors them in `app/ui/src/lib/types.ts`. Every pipeline event carries its session ID. Times are milliseconds from the start of the media. Sample offsets always refer to mono signed little-endian 16-bit PCM at 16 kHz.
@@ -36,6 +42,10 @@ The timeline takes a snapshot of the video element’s buffered ranges on metada
 
 The desktop frontend uses Svelte 5. The Settings tab selection moves a single highlight behind the button labels. The transport crossfades the video blur and the foreground controls on the same timeline. Its enclosing slot stays at full opacity so the blur can sample the video throughout the reveal. The CSS Filter Effects draft describes how a partially transparent ancestor limits backdrop sampling. The Gooey reference implements its effects as React components. These interactions use local CSS and require no additional runtime. [Filter Effects, Backdrop Root](https://drafts.csswg.org/filter-effects-2/#BackdropRoot) · [Gooey](https://libraries.dev/gooey)
 
+The main video element supplies the clock for playback position, recognition and subtitles. A quarter turn swaps the displayed picture dimensions and window aspect while keeping the subtitle overlay upright. The rotation and audio offset reset on a file change. Subtitle timing stays with the selected track.
+
+At zero audio delay the main element plays the sound. A nonzero offset mutes its output and plays the same local media URL in a detached video element at the main clock minus the requested delay. This allows either sign of delay and adds a second media reader only while needed. In a local WebKit fixture test an audio element stalled for several hundred milliseconds on rate changes. A second video element followed the main clock more closely. Large jumps seek the second reader and small timing differences use a temporary rate adjustment. Reset, a source change or a playback error releases the reader and restores the main element's mute state.
+
 ## Online subtitle search
 
 **Find Online Subtitles** runs only after a viewer submits a title or IMDb ID. By default the desktop queries Subtitle Search Engine’s documented guest endpoint. It sends the edited query and optional language and requests SRT files. Each result identifies a release. Choosing a file requests its download ticket and then retrieves the subtitle from the provider’s uploads directory. Chinese results use the generic `zh` language code. The API’s reported allowance and its documented guest limit can differ, so the UI reports rate-limit errors without promising a fixed number of downloads. [Subtitle Search Engine API](https://subtitles.website/docs/).
@@ -58,9 +68,11 @@ The welcome screen, Settings and Rust preference validation share the ten offlin
 
 The Chinese interface choices are Simplified and Traditional. The Traditional Chinese text began with a local OpenCC conversion of `app/ui/src/lib/i18n/zh.ts`, edited for Taiwanese player terminology and macOS menu labels. OpenCC is not a runtime dependency. In System mode, `zh-Hans` and `zh-Hant` override the region. Without a script, `zh-TW`, `zh-HK` and `zh-MO` use Traditional Chinese.
 
-System mode matches preferred languages in order and falls back to English. A saved interface language without a catalog reverts to System when preferences load. The speech and translation menus continue to use the separate model inventories of 30 spoken languages and 38 translation targets. Fresh settings use the `neon-green` accent (`#51f91b`) on every platform. Saved accents, including the macOS system option, take precedence.
+System mode matches preferred languages in order and falls back to English. A saved interface language without a catalog reverts to System when preferences load. The speech and translation menus continue to use the separate model inventories of 30 spoken languages and 38 translation targets. Fresh settings use Electric Blue (`neon-blue`) on every platform. Saved supported accents, including the macOS system option, take precedence.
 
 ## Verification notes
+
+- When preparing 1.1.0, GitHub's [published releases](https://github.com/Hen-Local/Hen-Local-Player/releases) ended at 1.0.0. The [v1.0.1 tag](https://github.com/Hen-Local/Hen-Local-Player/tree/v1.0.1) and main both pointed to commit `62bf88b`. Check tags and published assets independently when choosing the next package version.
 
 - On macOS, the pinned `sys-locale` implementation reads the ordered list from `CFLocaleCopyPreferredLanguages`. Fresh subtitle settings select the first language in that list that Hy-MT2 can produce as the translation target. The browser preview applies the same selection to `navigator.languages`. Both default to `auto` for speech recognition regardless of system language and preserve saved language choices.
 

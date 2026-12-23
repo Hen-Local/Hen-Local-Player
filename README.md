@@ -8,7 +8,7 @@ Watch a video with the original dialogue and its translation on screen together.
 
 ## Try it
 
-Open a video and choose **Generate Subtitles** in the **Subtitles** sidebar. Download the models when prompted. Transcription and translation then work offline.
+Open a video or audio file and click **CC Generate Subtitles** on the playback bar. Download the models when prompted. Transcription and translation then work offline.
 
 | Browse subtitles and jump to a line | Follow along with an audio file |
 | --- | --- |

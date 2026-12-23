@@ -17,7 +17,9 @@
 <script lang="ts">
   import SelectField from './SelectField.svelte'
   import { player as p } from './stores.svelte'
-  import { mediaKind, type PlaylistSort } from './playlist'
+  import type { PlaylistSort } from './playlist'
+  import { playlistObserver } from './playlist-previews'
+  import PlaylistMedia from './PlaylistMedia.svelte'
   import { clock } from './format'
   import Icon from './Icon.svelte'
   let { onselect }: { onselect: () => void } = $props()
@@ -25,6 +27,7 @@
     original: 'sortOriginal', nameAsc: 'sortNameAsc', nameDesc: 'sortNameDesc',
     newest: 'sortNewest', oldest: 'sortOldest',
   } as const
+  const observe = playlistObserver()
   let list: HTMLDivElement
   let chapterRequest = $derived(p.media && chaptersFor(p.media.sessionId))
   let repeatLabel = $derived(p.t(p.repeat === 'all' ? 'repeatAll' : p.repeat === 'one' ? 'repeatOne' : 'repeatOff'))
@@ -59,8 +62,7 @@
   </div>
 </div>
 <div class="queue-list" bind:this={list}>
-  {#each p.queue as item, index (item.path)}
-    {@const kind = mediaKind(item.title)}
+  {#each p.queue as item, index (item)}
     <div class="queue-row" class:current={index === p.queueIndex}>
       <button
         class="queue-file"
@@ -68,8 +70,7 @@
         title={item.path}
         onclick={() => { onselect(); void p.openQueueIndex(index) }}
       >
-        <span class="queue-kind" role="img" aria-label={p.t(kind)}><Icon name={kind === 'audio' ? 'audio' : 'film'} size={15} /></span>
-        <span dir="auto">{item.title}</span>
+        <PlaylistMedia {item} {observe} current={index === p.queueIndex} />
       </button>
       <button
         class="icon"
@@ -106,8 +107,8 @@
   {/await}
 {/if}
 <div class="drawer-footer playlist-actions">
-  <button class="outline add-files" aria-label={p.t('addFiles')} title={p.t('addFiles')} onclick={() => p.addToQueue()}>
-    <Icon name="folder" size={15} /><span>{p.t('addFiles')}</span>
+  <button class="outline change-folder" aria-label={p.t('changeFolder')} title={p.t('changeFolder')} onclick={() => p.chooseFolder()}>
+    <Icon name="folder" size={15} /><span>{p.t('changeFolder')}</span>
   </button>
   <div class="playlist-navigation" role="group" aria-label={p.t('playlist')}>
     <button class="repeat-mode" aria-pressed={p.repeat !== 'off'} aria-label={repeatLabel} title={repeatLabel}
@@ -119,18 +120,16 @@
 
 <style>
   .queue-toolbar {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    flex: none; min-width: 0; padding: 5px var(--inspector-inset, 14px);
-    color: var(--muted); font-size: 12px;
+    display: flex; align-items: center; justify-content: space-between; gap: var(--panel-gap);
+    flex: none; min-width: 0;
+    margin: var(--panel-gap) var(--inspector-inset);
+    color: var(--sub); font-size: var(--panel-text); font-weight: 550;
   }
+  .queue-toolbar:has(.queue-folder) { padding: 8px 13px; }
   .queue-folder { display: flex; align-items: center; gap: 7px; min-width: 0; }
   .queue-folder :global(svg) { flex: none; }
   .queue-folder span { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
   .sort-control { margin-inline-start: auto; max-width: 66%; min-width: 0; }
+  .sort-control :global(.select-field-control) { max-width: 100%; overflow: hidden; }
   .sort-control.sorted { --ink: var(--accent-text); }
-  .queue-kind { display: grid; place-items: center; flex: none; width: 22px; color: var(--sub); }
-  .current .queue-kind { color: var(--indicator-accent); filter: var(--indicator-shadow); }
-  @media (forced-colors: active) {
-    .current .queue-kind { color: Highlight; }
-  }
 </style>

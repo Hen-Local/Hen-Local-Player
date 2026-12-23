@@ -5,7 +5,7 @@ import type {
   RecentItem,
   Settings,
 } from './types'
-import { defaults } from './defaults'
+import { defaultAccentTheme, defaults } from './defaults'
 import { isUiLanguage, loadMessages, resolveUiLanguage } from './i18n'
 import { readSubtitleFile } from './subtitle-tracks'
 import mediaExtensions from '../../../media-formats.json'
@@ -27,6 +27,46 @@ function persist(key: string, v: unknown) {
   }
 }
 type Reply<K extends keyof Commands> = Commands[K][1]
+
+// Only use object URLs from the current file picker session.
+function browserPreview(url: string): Promise<Reply<'playlist_preview'>> {
+  return new Promise(resolve => {
+    const media = document.createElement('video')
+    const timer = setTimeout(() => finish(null), 5000)
+    function finish(result: Reply<'playlist_preview'>) {
+      clearTimeout(timer)
+      media.onerror = media.onloadeddata = media.onseeked = null
+      media.removeAttribute('src')
+      media.load()
+      resolve(result)
+    }
+    media.onerror = () => finish(null)
+    media.muted = true
+    media.preload = 'auto'
+    media.onloadeddata = () => {
+      const durationMs = Number.isFinite(media.duration) ? Math.round(media.duration * 1000) : 0
+      if (!media.videoWidth || !media.videoHeight) {
+        finish({ durationMs, video: false, jpeg: null })
+        return
+      }
+      media.onseeked = () => requestAnimationFrame(() => {
+        if (!media.videoWidth || !media.videoHeight) return
+        const canvas = document.createElement('canvas')
+        const scale = Math.min(192 / media.videoWidth, 108 / media.videoHeight)
+        canvas.width = Math.round(scale * media.videoWidth)
+        canvas.height = Math.round(scale * media.videoHeight)
+        canvas.getContext('2d')?.drawImage(media, 0, 0, canvas.width, canvas.height)
+        canvas.toBlob(async blob => {
+          const jpeg = blob && Array.from(new Uint8Array(await blob.arrayBuffer()))
+          finish({ durationMs, video: true, jpeg })
+        }, 'image/jpeg')
+      })
+      media.currentTime = Math.min(12, durationMs / 1000 * 0.12)
+    }
+    media.src = url
+  })
+}
+
 const initialComponents: [string, number, boolean][] = [
   ['asr-qwen3-1.7b-mlx', 2473308160, true],
   ['asr-qwen3-0.6b-mlx', 1010000000, false],
@@ -43,6 +83,9 @@ export class MockBackend implements Backend {
   private settings = { ...defaults(), ...stored<Partial<Settings>>('settings', {}) }
   constructor() {
     if (!isUiLanguage(this.settings.uiLanguage)) this.settings.uiLanguage = 'system'
+    if (['ocean-blue', 'indigo-blue'].includes(this.settings.accentTheme)) {
+      this.settings.accentTheme = defaultAccentTheme
+    }
   }
   // Browser file grants and their object URLs last for this page session only.
   private recent: RecentItem[] = []
@@ -112,24 +155,27 @@ export class MockBackend implements Backend {
       return path
     })
   }
-  openFiles(directory = false): Promise<string[]> {
-    return new Promise((resolve, reject) => {
+  private pickFiles(directory: boolean): Promise<FileList | null> {
+    return new Promise((resolve) => {
       const input = document.createElement('input')
       input.type = 'file'
       input.multiple = true
       input.accept = ['video/*', 'audio/*', ...mediaExtensions.map((ext) => '.' + ext)].join(',')
       if (directory && 'webkitdirectory' in input) input.webkitdirectory = true
-      input.onchange = () => {
-        const paths = this.mediaPaths(input.files, directory)
-        if (directory && input.files?.length && !paths.length) reject(new Error('emptyMediaFolder'))
-        else resolve(paths)
-      }
-      input.oncancel = () => resolve([])
+      input.onchange = () => resolve(input.files)
+      input.oncancel = () => resolve(null)
       input.click()
     })
   }
-  openFolder() {
-    return this.openFiles(true)
+  async openFiles() {
+    return this.mediaPaths(await this.pickFiles(false))
+  }
+  async openFolder() {
+    const selection = await this.pickFiles(true)
+    if (!selection?.length) return null
+    const files = this.mediaPaths(selection, true)
+    if (!files.length) throw new Error('emptyMediaFolder')
+    return { folder: selection[0].webkitRelativePath.split('/')[0], files }
   }
   async onDrop(receive: (paths: string[]) => void) {
     const over = (e: DragEvent) => e.preventDefault()
@@ -266,6 +312,11 @@ export class MockBackend implements Backend {
       case 'playlist_file_times':
         if (a && 'paths' in a) reply = a.paths.map(path => this.modifiedTimes.get(path) ?? null)
         break
+      case 'playlist_preview': {
+        const url = a && 'path' in a && this.sources.get(a.path)
+        reply = url ? await browserPreview(url) : null
+        break
+      }
       case 'list_media_siblings':
         // A browser file picker grants access to selected files only.
         reply = null

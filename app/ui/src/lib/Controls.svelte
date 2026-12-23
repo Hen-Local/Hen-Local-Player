@@ -102,6 +102,25 @@
   function updateFocus() {
     keyboardFocus = Boolean(bar?.querySelector(':focus-visible'))
   }
+
+  // Narrow layouts keep the CC icon and stack the percentage underneath it.
+  function fitCaptionLabel(group: HTMLElement) {
+    const label = group.querySelector<HTMLElement>('.generate-trigger span')
+    if (!label) return
+    const fit = () => {
+      group.removeAttribute('data-compact')
+      if (label.scrollHeight > label.clientHeight || label.scrollWidth > label.clientWidth ||
+          group.scrollWidth > group.clientWidth) {
+        group.setAttribute('data-compact', '')
+      }
+    }
+    // Measure the available space, never the text whose wrapping we change.
+    const size = new ResizeObserver(fit)
+    const copy = new MutationObserver(fit)
+    size.observe(group)
+    copy.observe(label, { childList: true, characterData: true, subtree: true })
+    return { destroy() { size.disconnect(); copy.disconnect() } }
+  }
 </script>
 
 <svelte:window
@@ -157,7 +176,7 @@
         {#if speedOpen}
           <div id="transport-speed" class="adjustment-popover" role="dialog" aria-label={p.t('speed')}>
             <label dir="auto" for="transport-speed-slider">{p.t('speed')} <span>{p.rate}×</span></label>
-            <input id="transport-speed-slider" bind:this={speedSlider} type="range" min="0.25" max="5" step="0.25"
+            <input id="transport-speed-slider" bind:this={speedSlider} type="range" min="0.25" max="5" step="0.05"
               bind:value={p.rate} aria-valuetext={p.rate + '×'} style:--level={(p.rate - 0.25) / 4.75 * 100 + '%'} />
             <div class="speed-presets">
               {#each playbackSpeedPresets as rate}
@@ -196,7 +215,9 @@
     </div>
 
     <div class="tool-buttons">
-      {@render children()}
+      <div class="tool-actions" use:fitCaptionLabel>
+        {@render children()}
+      </div>
       {#key p.media?.sessionId}
         <PlaybackOutputs {pipAvailable} {pipActive} {onpip} onopen={(open) => { outputsOpen = open; if (open) speedOpen = null }} />
       {/key}
@@ -319,17 +340,19 @@
   }
   .playback-buttons,
   .tool-buttons,
+  .tool-actions,
   .sound {
     display: flex;
     align-self: stretch;
     align-items: stretch;
     gap: 3px;
   }
-  .tool-buttons {
-    justify-self: end;
+  .tool-buttons, .tool-actions {
     min-width: 0;
-    max-width: 100%;
+    gap: 1px;
   }
+  .tool-buttons { --icon-width: 32px; }
+  .tool-actions { flex: 1; }
   .float-bar :global(button.float-button) {
     display: inline-flex;
     align-items: center;
@@ -356,17 +379,43 @@
     color: var(--indicator-accent);
     filter: var(--indicator-shadow);
   }
-  .float-bar :global(button.panel-toggle) {
-    flex: 0 1 auto;
+  .tool-actions > :global(button.generate-trigger) {
+    position: relative;
+    flex-shrink: 1;
+    margin-left: auto;
     width: auto;
-    gap: 4px;
-    padding: 3px 7px;
+    gap: 5px;
+    padding: 3px 5px;
+    overflow: hidden;
     font-size: 12px;
     font-weight: 570;
     line-height: 1.15;
   }
-  .tool-buttons :global(.panel-toggle svg) { flex: none; }
-  .tool-buttons :global(.panel-toggle span) { min-width: 0; overflow-wrap: anywhere; text-wrap: balance; }
+  .tool-actions :global(.generate-trigger svg) { flex: none; }
+  .tool-actions :global(.generate-trigger span) {
+    max-height: 2.3em;
+    overflow: hidden;
+    word-break: keep-all;
+    text-wrap: balance;
+  }
+  .tool-actions > :global(button.generate-trigger.busy) {
+    flex-shrink: 0;
+    padding: 2px 5px 6px;
+    gap: 4px;
+  }
+  .tool-actions:global([data-compact]) :global(button.generate-trigger) {
+    flex-shrink: 0;
+    width: var(--icon-width);
+    padding: 0;
+  }
+  .tool-actions:global([data-compact]) :global(.generate-trigger:not(.busy) span) { display: none; }
+  .tool-actions:global([data-compact]) :global(button.generate-trigger.busy) {
+    flex-direction: column;
+    gap: 0;
+    padding-bottom: 5px;
+    font-size: 11px;
+  }
+  .tool-actions:global([data-compact]) :global(.generate-trigger.busy svg) { height: 16px; }
   .speed-control { display: flex; flex: none; }
   .float-bar button.speed-trigger {
     position: relative;
@@ -575,24 +624,12 @@
     background: white;
   }
 
-  @container (max-width: 595px) {
-    .float-bar :global(button.panel-toggle) { gap: 3px; padding-inline: 6px; }
-    .tool-buttons :global(.panel-toggle svg) { width: 13px; }
-  }
   @container (max-width: 530px) {
-    .float-bar :global(button.panel-toggle) {
-      flex-direction: column;
-      gap: 2px;
-      padding: 2px 3px;
-      font-size: 11.5px;
-    }
-
     .float-bar { --icon-width: 32px; padding-inline: 12px; }
-    .tool-buttons { gap: 1px; }
   }
   @container (max-width: 420px) {
+    .float-bar, .tool-buttons { --icon-width: 28px; }
     .float-bar {
-      --icon-width: 28px;
       gap: 2px 4px;
       padding: 7px 9px 6px;
     }
@@ -608,7 +645,6 @@
       padding-inline: 7px;
     }
     .playback-buttons { grid-row: 2; grid-column: 1 / -1; }
-    .float-bar :global(button.panel-toggle) { flex-direction: row; }
   }
   @media (prefers-reduced-motion: reduce) {
     .float-bar { --transport-fade: 0s; }

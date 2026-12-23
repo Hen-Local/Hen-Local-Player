@@ -9,6 +9,7 @@ mod online_subtitles;
 mod opensubtitles;
 mod playback;
 mod player_menu;
+mod playlist_preview;
 mod state;
 mod subtitle_search_engine;
 mod subtitle_tracks;
@@ -80,6 +81,7 @@ fn main() {
             playback::choose_media_folder,
             playback::list_media_siblings,
             playback::playlist_file_times,
+            playlist_preview::playlist_preview,
             playback::list_chapters,
             subtitle_tracks::list_subtitle_tracks,
             subtitle_tracks::read_sidecar_subtitle,

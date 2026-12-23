@@ -1,46 +1,43 @@
 <script lang="ts">
   import { player as p } from './stores.svelte'
+  import Icon from './Icon.svelte'
 
   let { cached }: { cached: boolean } = $props()
-  let status = $derived(p.startingTranscription && p.status?.stage === 'complete' ? null : p.status)
-  let stage = $derived(status?.stage)
-  let paused = $derived(cached || stage === 'paused')
-  let failed = $derived(stage === 'error')
-  let audio = $derived(status?.vadComplete ? 100 : percent(status?.extractedUntilMs ?? 0, p.duration))
-  let transcribed = $derived(Math.round(p.progress * 100))
-  let translated = $derived(status && (status.trPendingSpans.length || status.translationFailed)
-    ? Math.min(99, percent(status.translatedCount + status.uttNoSpeech, status.uttTotal)) : transcribed)
-  let translate = $derived(p.settings.targetLanguage !== 'none')
-  let progress = $derived(status?.uttTotal ? Math.min(audio, transcribed, translate ? translated : 100) : undefined)
-
-  function percent(value: number, whole: number) {
-    return whole ? Math.min(100, Math.round(100 * value / whole)) : 0
-  }
+  let expanded = $state(false)
+  const { status, audio, transcribed, translated, translate, progress } = $derived(p.subtitleProgress)
+  const paused = $derived(cached || status?.stage === 'paused')
+  const failed = $derived(status?.stage === 'error')
 </script>
 
 <section class="coverage-summary" aria-label={p.t('subtitleProgress')}>
-  <div class="status-line">
+  <button class="status-line" aria-expanded={expanded} onclick={() => expanded = !expanded}>
     <span role="status">{failed ? p.t('errors') : paused ? p.t('generationPaused') : p.t('creatingSubtitles')}</span>
     {#if progress !== undefined}<span class="progress-value">{progress}%</span>{/if}
-  </div>
-  {#if status && (stage !== 'idle' || cached)}
-    <dl class="progress-stages">
-      <div><dt>{p.t('audio')}</dt><dd>{audio}%</dd></div>
-      <div><dt>{p.t('asr')}</dt><dd>{transcribed}%</dd></div>
-      {#if translate}<div><dt>{p.t('translated')}</dt><dd>{translated}%</dd></div>{/if}
-    </dl>
-    {#if status.asrRtf > 0}<small>{p.t('transcriptionSpeed')} · {Number(status.asrRtf.toFixed(1))}×</small>{/if}
-  {/if}
+    <Icon name="down" size={15} />
+  </button>
   {#if progress === undefined}
     <progress max="100" aria-label={p.t('subtitleProgress')}></progress>
   {:else}
     <progress max="100" value={progress} aria-label={p.t('subtitleProgress')}></progress>
   {/if}
+  {#if expanded}
+    <dl class="progress-stages">
+      <div><dt>{p.t('audio')}</dt><dd>{audio}%</dd></div>
+      <div><dt>{p.t('asr')}</dt><dd>{transcribed}%</dd></div>
+      {#if translate}<div><dt>{p.t('translated')}</dt><dd>{translated}%</dd></div>{/if}
+    </dl>
+    {#if status && status.asrRtf > 0}<small>{p.t('transcriptionSpeed')} · {Number(status.asrRtf.toFixed(1))}×</small>{/if}
+  {/if}
 </section>
 
 <style>
-  @media (max-height: 350px) {
-    :global(.app .right-inspector) .progress-stages,
-    small { display: none; }
+  .coverage-summary .status-line {
+    width: 100%;
+    padding: 0 2px;
+    background: transparent;
+    justify-content: flex-start;
   }
+  .status-line :global(svg) { margin-left: auto; }
+  .status-line .progress-value + :global(svg) { margin-left: 0; }
+  .status-line[aria-expanded=true] :global(svg) { transform: rotate(180deg); }
 </style>

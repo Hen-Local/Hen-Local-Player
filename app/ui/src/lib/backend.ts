@@ -33,13 +33,23 @@ export interface SubtitleInventory {
   exactSidecar: string | null
   probeFailed: boolean
 }
+export interface PlaylistPreview {
+  video: boolean
+  durationMs: number
+  jpeg: number[] | null
+}
+interface FolderMedia {
+  folder: string
+  files: string[]
+}
 export interface Commands {
   set_playback_capabilities: [ { caps: Caps }, void ]
   set_video_window_aspect: [{ sessionId: string | null; width: number; height: number }, void]
   close_media: [ undefined, void ]
-  choose_media_folder: [{ title: string }, string[] ]
-  choose_media_sources: [{ title: string }, (string | { folder: string; files: string[] })[]]
-  list_media_siblings: [{ path: string }, { folder: string; files: string[] } | null]
+  choose_media_folder: [{ title: string }, FolderMedia | null]
+  choose_media_sources: [{ title: string }, (string | FolderMedia)[]]
+  list_media_siblings: [{ path: string }, FolderMedia | null]
+  playlist_preview: [{ path: string }, PlaylistPreview | null]
   playlist_file_times: [{ paths: string[] }, (number | null)[]]
   list_chapters: [ { sessionId: string }, { startMs: number; title: string }[] ]
   open_media: [ { path: string }, void ]
@@ -96,7 +106,7 @@ export interface Backend {
   call<K extends keyof Commands>(command: K, args?: Commands[K][0]): Promise<Commands[K][1]>
   listen<K extends keyof Events>(event: K, receive: (payload: Events[K]) => void): Promise<() => void>
   openFiles(): Promise<string[]>
-  openFolder(): Promise<string[]>
+  openFolder(): Promise<FolderMedia | null>
   saveFile(defaultPath: string): Promise<string | null>
   fullscreen(enabled: boolean): Promise<void>
   onDrop(receive: (paths: string[]) => void): Promise<() => void>
@@ -129,7 +139,9 @@ export class TauriBackend implements Backend {
     })) ?? []
   }
   async openFolder() {
-    return sortMediaPaths(await this.call('choose_media_folder', { title: this.strings().openFolder }))
+    const source = await this.call('choose_media_folder', { title: this.strings().openFolder })
+    if (source) sortMediaPaths(source.files)
+    return source
   }
   saveFile(defaultPath: string) { return save({ defaultPath, title: this.strings().exportSubs.replace(/…$/, '') }) }
   fullscreen(enabled: boolean) { return getCurrentWindow().setFullscreen(enabled) }
