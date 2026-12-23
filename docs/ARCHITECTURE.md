@@ -72,6 +72,8 @@ System mode matches preferred languages in order and falls back to English. A sa
 
 ## Verification notes
 
+- For a macOS updater test, launch the test copy from its physical path. In the locked `tauri-utils` 2.10.4, [starting_binary.rs](https://docs.rs/crate/tauri-utils/2.10.4/source/src/platform/starting_binary.rs) checks each ancestor of the initial executable path for symbolic links. The updater builder uses that path when restoring a signed manifest. On this Mac, launching through `/tmp` failed before the package request. Launching the 1.0.0 test copy through `/private/tmp` let it download and verify 1.1.0 with the default protections enabled.
+
 - When preparing 1.1.0, GitHub's [published releases](https://github.com/Hen-Local/Hen-Local-Player/releases) ended at 1.0.0. The [v1.0.1 tag](https://github.com/Hen-Local/Hen-Local-Player/tree/v1.0.1) and main both pointed to commit `62bf88b`. Check tags and published assets independently when choosing the next package version.
 
 - On macOS, the pinned `sys-locale` implementation reads the ordered list from `CFLocaleCopyPreferredLanguages`. Fresh subtitle settings select the first language in that list that Hy-MT2 can produce as the translation target. The browser preview applies the same selection to `navigator.languages`. Both default to `auto` for speech recognition regardless of system language and preserve saved language choices.
